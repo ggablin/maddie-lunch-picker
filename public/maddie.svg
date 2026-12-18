@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 260 330" width="260" height="330">
+  <title>Maddie waving and dancing</title>
+  <style>
+    /* Fixed pivots in viewBox units keep the hand, head and shoes attached. */
+    .dancer { transform-origin: 121px 303px; animation: hop 1.8s ease-in-out infinite; }
+    .shade { transform-origin: 121px 308px; animation: shadow .9s ease-in-out infinite; }
+    .head { transform-origin: 122px 149px; animation: nod 1.8s ease-in-out infinite; }
+    .eyes { transform-origin: 123px 104px; animation: blink 4.5s infinite; }
+    .hand { transform-origin: 211px 155px; animation: wave .9s ease-in-out infinite; }
+    .kick { transform-origin: 105px 241px; animation: step 1.8s ease-in-out infinite; }
+    .skirt { transform-origin: 122px 194px; animation: swing 1.8s ease-in-out infinite; }
+    @keyframes hop {
+      0%,100% { transform: rotate(-2deg); }
+      25% { transform: translateY(-9px) rotate(1deg); }
+      50% { transform: rotate(2deg); }
+      75% { transform: translateY(-6px); }
+    }
+    @keyframes shadow { 50% { transform: scaleX(.82); opacity: .65; } }
+    @keyframes nod { 0%,100% { transform: rotate(-4deg); } 50% { transform: rotate(6deg); } }
+    @keyframes blink { 0%,38%,42%,94%,98%,100% { transform: scaleY(1); } 40%,96% { transform: scaleY(.06); } }
+    @keyframes wave { 0%,100% { transform: rotate(-12deg); } 50% { transform: rotate(22deg); } }
+    @keyframes step { 0%,55%,100% { transform: rotate(-6deg); } 25% { transform: rotate(12deg); } 78% { transform: rotate(4deg); } }
+    @keyframes swing { 0%,100% { transform: rotate(3deg); } 50% { transform: rotate(-3deg); } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+  <defs>
+    <radialGradient id="face" cx=".44" cy=".32" r=".72">
+      <stop stop-color="#ffe4c6"/><stop offset=".72" stop-color="#ffcfaa"/><stop offset="1" stop-color="#e89876"/>
+    </radialGradient>
+    <linearGradient id="skin" x2=".4" y2="1">
+      <stop stop-color="#f2a47f"/><stop offset=".44" stop-color="#ffdab5"/><stop offset="1" stop-color="#f4ae88"/>
+    </linearGradient>
+    <radialGradient id="blush">
+      <stop stop-color="#f88077" stop-opacity=".73"/><stop offset="1" stop-color="#ff8b80" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="hair" cx=".36" cy=".18" r=".84">
+      <stop stop-color="#f3c382"/><stop offset=".45" stop-color="#b97641"/><stop offset=".83" stop-color="#93522f"/><stop offset="1" stop-color="#65341f"/>
+    </radialGradient>
+    <linearGradient id="lock" x1="0" x2="1" y1=".1" y2=".2">
+      <stop stop-color="#8e502e"/><stop offset=".45" stop-color="#e3a360"/><stop offset=".73" stop-color="#c68247"/><stop offset="1" stop-color="#935631"/>
+    </linearGradient>
+    <linearGradient id="band" x2=".1" y2="1">
+      <stop stop-color="#92fbf3"/><stop offset=".37" stop-color="#24d5e1"/><stop offset="1" stop-color="#158fae"/>
+    </linearGradient>
+    <linearGradient id="pink" x2=".9" y2=".45">
+      <stop stop-color="#eb3989"/><stop offset=".3" stop-color="#ff83b7"/><stop offset=".72" stop-color="#f654a0"/><stop offset="1" stop-color="#d3347f"/>
+    </linearGradient>
+    <linearGradient id="shoe" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset=".7" stop-color="#eff8ff"/><stop offset="1" stop-color="#c2d9ed"/>
+    </linearGradient>
+    <linearGradient id="iris" x2="0" y2="1">
+      <stop stop-color="#332325"/><stop offset=".6" stop-color="#70452a"/><stop offset="1" stop-color="#c68e52"/>
+    </linearGradient>
+    <radialGradient id="shadow">
+      <stop stop-color="#703b1c" stop-opacity=".32"/><stop offset="1" stop-color="#703b1c" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="lace" width="10" height="9" patternUnits="userSpaceOnUse">
+      <path d="M0 2Q5 10 10 2" fill="none" stroke="#ffbedb" stroke-width="1.6"/>
+      <path d="M3 2L5 0 7 2 5 4Z" fill="#ab215f" opacity=".65"/>
+    </pattern>
+    <g id="eye">
+      <path d="M-14 1C-13-16 12-19 14 0C15 16-13 17-14 1Z" fill="#fffaf4"/>
+      <ellipse cy="0" rx="10.8" ry="12.3" fill="url(#iris)" stroke="#422a24" stroke-width="1.4"/>
+      <ellipse cy="-.9" rx="7.4" ry="9.5" fill="#2d2021"/>
+      <circle cx="-3.6" cy="-5.3" r="3.9" fill="white"/>
+      <circle cx="4" cy="4" r="1.85" fill="white"/>
+      <path d="M-14 2C-14-16 9-18 13-4" fill="none" stroke="#472922" stroke-width="3"/>
+    </g>
+    <g id="sandal" stroke="#906b63" stroke-width="1.7">
+      <path d="M-13-12Q-17-5-17 3Q-17 12 1 12Q20 12 19 3Q19-5 12-12Z" fill="url(#shoe)"/>
+      <path d="M-16 4Q0 10 18 4" fill="none" stroke="#95aec8" stroke-width="2"/>
+      <path d="M-12-1Q0-8 14-1Q13 5 1 5Q-11 5-12-1Z" fill="#ffceaa" stroke="#da987c" stroke-width="1"/>
+      <path d="M-13-13Q-2-17 12-13L13-7Q1-10-13-7Z" fill="url(#shoe)" stroke="#95aec8"/>
+      <circle cx="7" cy="-11" r="3.2" fill="#ff86b4" stroke="#d94d8a" stroke-width="1"/>
+    </g>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <ellipse class="shade" cx="121" cy="308" rx="81" ry="10" fill="url(#shadow)"/>
+    <g class="dancer">
+      <!-- Legs and white sandals -->
+      <g fill="url(#skin)" stroke="#bc7155" stroke-width="1.9">
+        <g class="kick">
+          <path d="M95 232L118 238L113 267Q112 275 102 281L81 291L72 276L91 262Z"/>
+          <use xlink:href="#sandal" transform="translate(73 287) rotate(23)"/>
+        </g>
+        <path d="M126 237H151L148 293Q140 299 130 293Z"/>
+        <use xlink:href="#sandal" transform="translate(139 297) rotate(-5)"/>
+      </g>
+      <!-- Outstretched arm and the raised elbow -->
+      <g fill="url(#skin)" stroke="#bc7155" stroke-width="1.9">
+        <path d="M102 170Q92 157 82 169Q63 193 42 197L32 193Q25 193 29 199L34 202L22 204Q16 207 23 210L30 209L23 214Q19 220 27 219L35 215L31 220Q30 225 37 222L50 211Q78 207 102 181Z"/>
+        <path d="M141 165Q146 155 157 162L182 179Q186 182 190 174L203 154Q212 151 215 162Q211 180 199 193Q189 204 175 197Q163 192 143 179Z"/>
+        <ellipse cx="210" cy="155" rx="8" ry="7" fill="#ffd3ad" stroke="none"/>
+        <g class="hand" fill="#ffd3ad">
+          <path d="M203 155Q199 151 197 142Q197 136 201 138L206 144L207 128Q210 123 213 128L213 139L217 123Q221 119 223 125L220 140L227 128Q232 125 232 132L227 144L235 138Q241 137 239 144L229 157Q222 164 215 162"/>
+          <path d="M205 146Q212 147 214 153" fill="none" stroke="#d38c69" stroke-width="1.5"/>
+        </g>
+      </g>
+      <!-- Dress, with a crocheted bodice and gathered skirt -->
+      <path d="M110 143H135L137 158L151 164Q143 184 122 185Q101 183 93 164L107 158Z" fill="url(#skin)" stroke="#c87e5b" stroke-width="2"/>
+      <path d="M91 161L99 161L101 174Q122 184 144 174L146 161H154L153 194Q125 202 92 194Z" fill="url(#pink)" stroke="#b52c6b" stroke-width="2"/>
+      <path d="M94 175Q123 186 151 175V194H94Z" fill="url(#lace)"/>
+      <g class="skirt">
+        <path d="M92 192Q79 206 65 249Q70 256 84 255Q94 264 109 259Q121 266 137 260Q151 265 161 257Q178 259 182 252Q170 212 153 192Q123 197 92 192Z" fill="url(#pink)" stroke="#b72f71" stroke-width="2.3"/>
+        <path d="M98 198Q91 212 82 253L92 257Q93 227 98 198M114 199Q105 225 108 259L117 260Q111 249 114 199M136 199Q144 244 138 259L149 260Q148 235 136 199M151 198Q169 234 171 255L161 256Q162 240 151 198" fill="#bc2268" opacity=".35"/>
+        <path d="M103 202Q97 224 97 248M121 204Q119 224 122 250M144 204Q153 224 154 246" fill="none" stroke="#ffb5d0" opacity=".54" stroke-width="3.5"/>
+        <path d="M70 246Q119 260 177 248" fill="none" stroke="#ffd4e7" stroke-width="2.3" stroke-dasharray="2 5"/>
+      </g>
+      <path d="M92 193Q122 199 153 193" fill="none" stroke="#c92a72" stroke-width="4"/>
+      <path d="M122 190C117 183 109 192 122 201C135 192 127 183 122 190Z" fill="#fff1ca" stroke="#dc3978" stroke-width="1.3"/>
+      <g class="head">
+        <g transform="rotate(-7 122 149)">
+          <!-- Waves behind the face -->
+          <path d="M48 96C38 42 85 13 124 23C158 14 201 50 196 96C194 111 209 118 200 133C194 142 207 153 192 167Q183 172 171 165Q168 181 150 174L141 153H105Q92 181 72 166Q49 175 43 154C36 138 52 129 44 118Q38 105 48 96Z" fill="url(#hair)" stroke="#74432a" stroke-width="2.6"/>
+          <path d="M58 93C51 116 74 123 63 141Q55 157 72 162M179 93C189 119 173 133 184 144Q191 153 183 163" fill="none" stroke="#522e23" opacity=".55" stroke-width="5"/>
+          <path d="M69 97C46 80 42 119 67 122M177 97C198 83 203 116 178 122" fill="url(#skin)" stroke="#bf795e" stroke-width="2"/>
+          <path d="M57 102Q53 109 61 113M187 102Q191 109 183 113" fill="none" stroke="#cf8063" stroke-width="2.6"/>
+          <path d="M63 86Q64 39 122 40Q183 40 182 91L181 112C180 145 145 162 122 162C93 162 64 143 63 115Z" fill="url(#face)" stroke="#b86e53" stroke-width="2.2"/>
+          <ellipse cx="84" cy="123" rx="18" ry="11" fill="url(#blush)"/>
+          <ellipse cx="159" cy="123" rx="18" ry="11" fill="url(#blush)"/>
+          <g fill="none" stroke="#81502f" stroke-width="3.3">
+            <path d="M80 87Q90 79 103 85M141 85Q153 79 164 87"/>
+          </g>
+          <g class="eyes">
+            <use xlink:href="#eye" x="94" y="104"/>
+            <use xlink:href="#eye" x="150" y="104"/>
+            <path d="M82 99Q78 99 76 95M162 99Q166 99 168 95" fill="none" stroke="#472922" stroke-width="2.9"/>
+          </g>
+          <path d="M118 116Q117 120 124 119" fill="none" stroke="#d78365" stroke-width="2.5"/>
+          <!-- Wide smile, with a small dimple in each cheek -->
+          <path d="M100 128Q121 135 144 126C139 149 109 152 100 128Z" fill="#813638" stroke="#9f4443" stroke-width="1.9"/>
+          <path d="M103 130Q123 135 141 128L137 134Q121 140 107 135Z" fill="#fffdf4"/>
+          <path d="M113 141Q120 136 132 140Q124 147 113 141Z" fill="#f6848a"/>
+          <path d="M97 130Q97 126 101 125M143 123Q147 123 148 127" fill="none" stroke="#d78365" stroke-width="1.9"/>
+          <!-- Side part and turquoise headband -->
+          <path d="M53 96C38 54 77 13 123 23C161 15 195 48 190 92L180 105C176 63 135 73 117 43C106 72 65 70 64 103Z" fill="url(#hair)" stroke="#844927" stroke-width="2.3"/>
+          <path d="M118 39C104 60 78 55 65 80M129 43C145 59 162 52 177 74" fill="none" stroke="#efb878" stroke-width="4" opacity=".85"/>
+          <path d="M55 76Q67 26 118 24Q176 19 190 78Q168 35 119 35Q74 35 55 76Z" fill="url(#band)" stroke="#178ea6" stroke-width="1.6"/>
+          <path d="M85 36Q110 21 143 30" stroke="#b8fffb" stroke-width="2.2" fill="none"/>
+          <!-- Curl tips frame her cheeks and fall over the dress straps -->
+          <path d="M73 56C37 86 79 115 60 139C50 152 78 160 62 179Q84 169 76 150C70 135 85 130 71 109C58 88 71 67 85 51Z" fill="url(#lock)" stroke="#8c502f" stroke-width="2"/>
+          <path d="M167 56C193 84 163 107 181 131C193 147 166 152 179 171Q155 161 165 141C171 130 157 120 171 100Q182 78 158 56Z" fill="url(#lock)" stroke="#8c502f" stroke-width="2"/>
+          <path d="M66 75C56 102 77 108 66 132M63 144Q62 149 68 155M177 78C187 98 163 113 177 130M174 144Q169 150 172 156" stroke="#f6c486" stroke-width="3.3" fill="none" opacity=".9"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
