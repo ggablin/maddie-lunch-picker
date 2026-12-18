@@ -158,6 +158,19 @@ function allowedPhrases(menu) {
 
 const ttsKey = (voice, text) => crypto.createHash('sha1').update(`${voice}|${ELEVEN_MODEL}|${text}`).digest('hex');
 const inflight = new Map();
+
+// ElevenLabs allows only a few requests at once (5 on this plan). Keep ours to 3 and queue the rest,
+// so the kiosk's prefetch and the server's warm-up can't trip "too many concurrent requests".
+const MAX_ELEVEN = Number(process.env.ELEVENLABS_CONCURRENCY) || 3;
+let elevenActive = 0;
+const elevenWaiting = [];
+async function withElevenSlot(fn) {
+  if (elevenActive >= MAX_ELEVEN) await new Promise(r => elevenWaiting.push(r));
+  elevenActive++;
+  try { return await fn(); }
+  finally { elevenActive--; const next = elevenWaiting.shift(); if (next) next(); }
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 let genCount = { day: '', n: 0 };   // cap new generations per day so a bug can't burn the credit balance
 
 async function ttsFile(voice, text) {
@@ -174,9 +187,16 @@ async function ttsFile(voice, text) {
       headers: { 'xi-api-key': ELEVEN_KEY(), 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
       body: JSON.stringify({ text, model_id: model }),
     });
-    let r = await call(ELEVEN_MODEL);
+    // Retry a busy/rate-limited answer a few times with a growing pause before giving up.
+    let r;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      r = await withElevenSlot(() => call(ELEVEN_MODEL));
+      if (r.status !== 429) break;
+      await r.text().catch(() => {});
+      await sleep(1000 * 2 ** attempt);
+    }
     // If the configured model isn't available on this account, fall back to a long-standing one.
-    if (!r.ok && r.status === 400 && ELEVEN_MODEL !== 'eleven_multilingual_v2') r = await call('eleven_multilingual_v2');
+    if (!r.ok && r.status === 400 && ELEVEN_MODEL !== 'eleven_multilingual_v2') r = await withElevenSlot(() => call('eleven_multilingual_v2'));
     if (!r.ok) throw new Error(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 200)}`);
     const buf = Buffer.from(await r.arrayBuffer());
     fs.writeFileSync(file + '.tmp', buf);
@@ -457,6 +477,15 @@ const server = http.createServer(async (req, res) => {
     return send(res, 500, { error: e.message });
   }
 });
+
+// Railway stops the old copy with SIGTERM on every deploy. Exit cleanly so it isn't logged as a crash.
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => {
+    console.log(`${sig} received, shutting down`);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 3000).unref();
+  });
+}
 
 server.listen(PORT, () => {
   console.log(`Lunch picker on http://localhost:${PORT}  (data: ${DATA_DIR})`);
