@@ -7,6 +7,7 @@
   let stack = [];         // screen history for the back button
   let current = null;
   let timers = [];        // per-screen timers, cleared on every screen change
+  let screenGen = 0;      // bumps on every screen change, so stale callbacks know to stand down
   const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
   const rand = a => a[Math.floor(Math.random() * a.length)];
 
@@ -85,11 +86,24 @@
     });
   }
 
-  let queue = [], playing = false, token = 0, source = null;
+  let queue = [], playing = false, token = 0, source = null, idleWaiters = [];
+  const isQuiet = () => !playing && !queue.length;
+  function settleIdle() { if (isQuiet()) { idleWaiters.forEach(fn => fn()); idleWaiters = []; } }
+  // Resolves once TT has finished everything queued (right away if he's quiet).
+  const speechDone = () => isQuiet() ? Promise.resolve() : new Promise(done => idleWaiters.push(done));
   function stopSpeech() {
     token++; queue = [];
     try { source && source.stop(); } catch (e) {}
     if ('speechSynthesis' in window) speechSynthesis.cancel();
+  }
+  // Move to the next screen only after TT finishes his sentence, so he isn't cut off mid-word.
+  // Waits at least minMs (for the tap animation) and at most maxMs (so a slow clip can't stall her).
+  // Skipped if she has already left this screen (for example, tapped Back).
+  function afterSpeech(fn, minMs = 1200, maxMs = 7000) {
+    const screen = screenGen;
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    Promise.race([Promise.all([wait(minMs), speechDone()]), wait(maxMs)])
+      .then(() => { if (screen === screenGen) fn(); });
   }
   // say('text') or say(['phrase', 'phrase']). queue:true waits for what is already playing.
   function say(parts, { queue: wait = false } = {}) {
@@ -112,14 +126,14 @@
           const ctx = ensureCtx();
           source = ctx.createBufferSource();
           source.buffer = buf; source.connect(ctx.destination);
-          source.onended = done; source.start();
+          source.onended = () => { source = null; done(); }; source.start();
         });
       } catch (e) {
         if (mine === token) await deviceSay(text);
       }
     }
     playing = false;
-    if (queue.length) pump();
+    if (queue.length) pump(); else settleIdle();
   }
 
   // ---------- TT ----------
@@ -198,7 +212,7 @@
   }
 
   function frame({ title, speak, body, back = true, dir, corner = true, hear = true }) {
-    timers.forEach(clearTimeout); timers = [];
+    timers.forEach(clearTimeout); timers = []; screenGen++;
     app.classList.toggle('with-tt', corner);
     app.innerHTML = `
       <header class="bar">
@@ -242,15 +256,16 @@
       app.querySelectorAll('.card').forEach(c => c !== el && c.classList.add('dim'));
       el.classList.add('picked');
       sfx.tap();
-      say(item.name);
       pick[key] = item.none ? null : item;
-      if (item.none) { ttDo('nod'); ttSay(line('noThanks'), { speak: true }); }
+      // Queue the whole reaction now (the food's name, then TT's line) so we know when he's done.
+      if (item.none) { say([item.name, line('noThanks')]); ttDo('nod'); ttSay(line('noThanks')); }
       else {
-        flyToTT(el.querySelector('.art'));
         const yum = rand(L().yum);
-        later(() => ttSay(yum, { speak: true }), 500);
+        say([item.name, yum]);
+        flyToTT(el.querySelector('.art'));
+        later(() => ttSay(yum), 500);
       }
-      later(next, 1500);
+      afterSpeech(next, 1500);
     });
   }
 
@@ -308,14 +323,14 @@
         sfx.yes(); say(line('yesSchool'));
         ttDo('nod'); ttSay(line('yesSchool'));
         pick = { buying: true };
-        later(() => go(menu.snacks.length ? 'snack' : 'summary'), 1400);
+        afterSpeech(() => go(menu.snacks.length ? 'snack' : 'summary'), 1400);
       };
       document.getElementById('no').onclick = () => {
         if (chosen) return; chosen = true;
         sfx.no(); say(line('packIt'));
         ttDo('tilt'); ttSay(line('packBubble'));
         pick = { buying: false };
-        later(flow.afterSchool, 1300);
+        afterSpeech(flow.afterSchool, 1300);
       };
     },
 
