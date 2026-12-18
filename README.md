@@ -21,7 +21,7 @@ Open http://localhost:3000 (kiosk) and http://localhost:3000/admin (PIN `dev` lo
 - **Order history** is at the bottom.
 
 ## TT's voice (ElevenLabs)
-TT does all the talking in an ElevenLabs voice: Teddy Twinkle normally, Bronx Guy in **wiseguy mode** (admin > TT's voice). Wiseguy mode also swaps his lines, which live in `public/lines.js`.
+TT does all the talking in an ElevenLabs voice: Teddy Twinkle normally, Tony (a custom Jersey wiseguy voice) in **wiseguy mode** (admin > TT's voice). Wiseguy mode also swaps his lines, which live in `public/lines.js`.
 - Set `ELEVENLABS_API_KEY` on Railway (or in a local `.env`). Without it, TT uses the iPad's built-in voice.
 - Each phrase is generated once and saved in `/data/tts`, so it is only paid for the first time. On startup and after every admin save, the server records any new phrases for the active mode in the background (about 57 phrases; roughly 1,500 characters for a full set).
 - The server only sends TT's own lines and the words on the menu to ElevenLabs, and caps new recordings at 400 per day.
