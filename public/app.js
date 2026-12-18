@@ -191,16 +191,21 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const card = (item, i) => `<button class="card" data-i="${i}" style="--i:${i}" aria-label="${esc(item.name)}">
       <div class="art">${artFor(item)}</div><div class="word">${esc(item.name)}</div></button>`;
-  const cols = n => n >= 4 ? 'four' : n === 3 ? 'three' : '';
+  const cols = n => n >= 5 ? 'five' : n === 4 ? 'four' : n === 3 ? 'three' : '';
 
   // The steps on her current path, for the paw-print progress trail.
+  // pick.route: 'main' (school lunch), 'togo' (an On the Go item), 'pack', or undefined (not decided yet).
+  const togos = () => (menu.schoolLunch && menu.schoolLunch.onTheGo) || [];
   function steps() {
     const s = [];
     if (menu.schoolLunch) s.push('school');
-    if (!pick.buying) {
-      if (menu.mains.length) s.push('main');
-      if (menu.fruits.length) s.push('fruit');
-      if (menu.treats.length) s.push('treat');
+    if (pick.route !== 'main') {
+      if (togos().length) s.push('togo');
+      if (pick.route !== 'togo') {
+        if (menu.mains.length) s.push('main');
+        if (menu.fruits.length) s.push('fruit');
+        if (menu.treats.length) s.push('treat');
+      }
     }
     if (menu.snacks.length) s.push('snack');
     s.push('summary');
@@ -259,14 +264,14 @@
       sfx.tap();
       pick[key] = item.none ? null : item;
       // Queue the whole reaction now (the food's name, then TT's line) so we know when he's done.
-      if (item.none) { const ok = line('noThanks'); say([item.name, ok]); ttDo('nod'); ttSay(ok); }
+      if (item.none) { const ok = line(item.lineKey || 'noThanks'); say([item.name, ok]); ttDo('nod'); ttSay(ok); }
       else {
         const yum = rand(L().yum);
         say([item.name, yum]);
         flyToTT(el.querySelector('.art'));
         later(() => ttSay(yum), 500);
       }
-      afterSpeech(next, 1500);
+      afterSpeech(() => next(item), 1500);
     });
   }
 
@@ -315,7 +320,7 @@
             <div class="card"><div class="art">${artFor(s)}</div><div class="word">${esc(s.name)}</div></div>
             <div class="yesno">
               <div><button class="yn yes" id="yes" aria-label="Yes, school lunch">${ICON.check}</button><span class="yn-label">Yes!</span></div>
-              <div><button class="yn no" id="no" aria-label="No, pack my lunch">${ICON.x}</button><span class="yn-label">Pack</span></div>
+              <div><button class="yn no" id="no" aria-label="No thanks">${ICON.x}</button><span class="yn-label">${togos().length ? 'No' : 'Pack'}</span></div>
             </div></div>`,
       });
       let chosen = false;
@@ -323,20 +328,40 @@
         if (chosen) return; chosen = true;
         const yes = line('yesSchool'); sfx.yes(); say(yes);
         ttDo('nod'); ttSay(yes);
-        pick = { buying: true };
+        pick = { buying: true, route: 'main' };
         afterSpeech(() => go(menu.snacks.length ? 'snack' : 'summary'), 1400);
       };
       document.getElementById('no').onclick = () => {
         if (chosen) return; chosen = true;
-        sfx.no(); say(line('packIt'));
-        ttDo('tilt'); ttSay(line('packBubble'));
-        pick = { buying: false };
-        afterSpeech(flow.afterSchool, 1300);
+        sfx.no(); ttDo('tilt');
+        if (togos().length) {
+          // Not the main lunch: offer the On the Go items next.
+          pick = {};
+          ttSay(line('togoBubble'));
+          afterSpeech(() => go('togo'), 500);
+        } else {
+          say(line('packIt')); ttSay(line('packBubble'));
+          pick = { buying: false, route: 'pack' };
+          afterSpeech(flow.afterSchool, 1300);
+        }
       };
     },
 
+    togo(dir) {
+      chooser({
+        key: 'togo', items: togos(), title: 'On the Go lunch', speak: line('togoQ'), dir,
+        extra: { id: 'pack', name: 'Pack my lunch', none: true, lineKey: 'packIt', image: null, art: null },
+        next: item => {
+          if (item.none) { pick.route = 'pack'; pick.buying = false; flow.afterSchool(); }
+          else { pick.route = 'togo'; pick.buying = true; go(menu.snacks.length ? 'snack' : 'summary'); }
+        },
+      });
+      // The "Pack my lunch" card gets the big red X, matching the No button she just pressed.
+      const last = app.querySelector('.card:last-child .art'); if (last) last.innerHTML = `<div class="pack-x">${ICON.x}</div>`;
+    },
+
     main(dir) {
-      pick.buying = false;
+      pick.buying = false; pick.route = 'pack';
       chooser({ key: 'main', items: menu.mains, title: 'What do you want for lunch?', speak: line('mainQ'), next: flow.afterMain, dir });
     },
     fruit(dir) {
@@ -356,7 +381,8 @@
 
     summary(dir) {
       const rows = [];
-      if (pick.buying) rows.push({ tag: 'School lunch', item: menu.schoolLunch });
+      if (pick.route === 'togo' && pick.togo) rows.push({ tag: 'On the Go', item: pick.togo });
+      else if (pick.buying) rows.push({ tag: 'School lunch', item: menu.schoolLunch });
       else {
         if (pick.main) rows.push({ tag: 'Lunch', item: pick.main });
         if (pick.fruit) rows.push({ tag: 'Fruit', item: pick.fruit });
@@ -385,7 +411,7 @@
           const r = await fetch('api/order', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              buying: !!pick.buying,
+              buying: !!pick.buying, togo: pick.route === 'togo' && pick.togo ? pick.togo.id : null,
               main: pick.main && pick.main.id, fruit: pick.fruit && pick.fruit.id,
               treat: pick.treat && pick.treat.id, snack: pick.snack && pick.snack.id,
             }),

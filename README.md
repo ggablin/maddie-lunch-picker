@@ -2,7 +2,7 @@
 
 A kiosk-style lunch ordering app for the family iPad. Zero dependencies: Node 18+ only.
 
-Flow: Welcome -> School lunch (check / X) -> [Packed lunch -> Fruit -> Treat] -> Snack -> "Here's your order!" -> Send it -> confetti.
+Flow: Welcome -> School lunch (check: buy it / X: On the Go) -> On the Go (pick one: buy it / Pack my lunch) -> [Packed lunch -> Fruit -> Treat] -> Snack -> "Here's your order!" -> Send it -> confetti.
 TT, her stuffed tiger, rides along as an animated mascot: waves hello, gulps down each food she picks (it flies into him), cheers in a squeaky voice, tilts his head when she says no to school lunch, reminds her if she wanders off, giggles when she taps him, and dances next to a photo of the real TT when the order is placed. A paw-print trail at the top shows how many steps are left. Works in portrait and landscape.
 
 When she sends it, both parents get: `Maddie's lunch for Friday, Dec 18: Buying school lunch (Tacos). Snack: Funyuns.`
@@ -37,7 +37,7 @@ https://ggablin.github.io/maddie-lunch-picker/ is rebuilt from `main` on every p
 ## School lunch (Nutrislice)
 Oakview's menu comes from the district's Nutrislice site. Its public JSON feed, one week per request:
 `https://wdeptfordk12.api.nutrislice.com/menu/api/weeks/school/oakview-elementary/menu-type/lunch/YYYY/MM/DD/`
-- The server reads the next 4 weeks on startup and every 6 hours. Each school day gets the main lunch (the first entree under "Lunch") with its food photo. Weekdays with no menu between published days are marked no school (winter break).
+- The server reads the next 4 weeks on startup and every 6 hours. Each school day gets the main lunch (the first entree under "Lunch") with its food photo, plus the "On the Go" entrees (the grab-and-go alternates). Weekdays with no menu between published days are marked no school (winter break).
 - Days a parent edits by hand in admin are marked manual and never overwritten.
 - Admin > School lunch has the menu link (paste a different Nutrislice page to switch schools) and a Sync now button.
 

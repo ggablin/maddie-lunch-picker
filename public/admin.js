@@ -83,7 +83,7 @@
       const e = menu.schoolLunch[date] || {};
       const label = new Date(date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
       return `<div class="date-row ${e.noSchool ? 'noschool' : ''}" data-date="${date}">
-        <div class="d">${label}${date === nextDay ? '<small>Kiosk asks about this</small>' : ''}${e.source === 'nutrislice' ? '<span class="hint" style="display:block;margin:0;font-size:12px">from school menu</span>' : ''}</div>
+        <div class="d">${label}${date === nextDay ? '<small>Kiosk asks about this</small>' : ''}${e.source === 'nutrislice' ? `<span class="hint" style="display:block;margin:0;font-size:12px" title="${esc((e.onTheGo || []).map(t => t.name).join(', '))}">from school menu${(e.onTheGo || []).length ? ` + ${e.onTheGo.length} On the Go` : ''}</span>` : ''}</div>
         ${thumb(e.name ? { art: e.art || 'tray', image: e.image } : { art: 'tray' })}
         <input type="text" data-f="name" placeholder="No school lunch listed" value="${esc(e.name)}">
         ${artSelect(e.art || 'tray')}

@@ -453,3 +453,14 @@ body {
   .tt-corner { width: 100px; }
   #app.with-tt { padding-bottom: 83px; }
 }
+
+/* "Pack my lunch" card on the On the Go screen: a big red X like the No button. */
+.pack-x { width: 62%; aspect-ratio: 1; border-radius: 50%; background: var(--stop); color: #fff; border: 6px solid var(--ink); display: grid; place-items: center; margin: auto; }
+.pack-x svg { width: 58%; height: 58%; }
+
+/* Five or more cards (the On the Go screen): one row of 5 in landscape, 2 across in portrait, odd one centered. */
+@media (orientation: landscape) { .grid.five { --cols: 5; max-width: none; } .grid.five .word { font-size: clamp(20px, 2.1vw, 28px); } .grid.five .art { max-height: 30vh; } }
+@media (orientation: portrait) {
+  .grid.five .art { max-height: 17vh; }
+  .grid.five .card:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 14px); }
+}
