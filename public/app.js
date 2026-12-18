@@ -57,7 +57,7 @@
   const clips = new Map();
   function clip(text) {
     const mode = menu.wiseguy ? 'wiseguy' : 'normal';
-    const key = mode + '|' + text;
+    const key = mode + '|' + menu.voice + '|' + text;
     if (!clips.has(key)) {
       // Respelled words get the respelling in the URL too, so a changed pronunciation isn't stuck in the browser cache.
       const said = TTLINES.spoken(text, mode);
@@ -257,9 +257,17 @@
     if (c) c.onclick = () => { sfx.roar(); ttDo('jump'); ttSay(rand(L().giggle), { speak: true }); };
     say(speak);
     // If she gets distracted, TT gently reminds her what to do.
-    if (speak && back && nudge === 'repeat') later(() => { ttDo('wave'); say(speak); }, 18000);
-    else if (speak && back && nudge) later(() => { ttDo('wave'); const nudge = line(current === 'summary' ? 'sendNudge' : 'pickOne'); ttSay(nudge); say([nudge, ...[].concat(speak)]); }, 18000);
+    // The clock restarts whenever she taps, so TT never talks over her while she's busy.
+    nudgeFn = !(speak && back && nudge) ? null
+      : nudge === 'repeat' ? () => { ttDo('wave'); say(speak); }
+      : () => { ttDo('wave'); const n = line(current === 'summary' ? 'sendNudge' : 'pickOne'); ttSay(n); say([n, ...[].concat(speak)]); };
+    armNudge();
   }
+
+  let nudgeFn = null, nudgeT = null;
+  function armNudge() { clearTimeout(nudgeT); if (nudgeFn) { const fn = nudgeFn; nudgeT = later(() => { if (nudgeFn === fn) fn(); }, 18000); } }
+  const stopNudge = () => { nudgeFn = null; clearTimeout(nudgeT); };
+  document.addEventListener('pointerdown', () => { if (nudgeFn) armNudge(); }, { capture: true });
 
   function go(name, dir) {
     if (dir !== 'back') stack.push(name);
@@ -282,6 +290,7 @@
     let chosen = false;
     app.querySelectorAll('.card').forEach(el => el.onclick = () => {
       if (chosen) return; chosen = true;   // ignore a second excited tap
+      stopNudge();
       const item = list[+el.dataset.i];
       app.querySelectorAll('.card').forEach(c => c !== el && c.classList.add('dim'));
       el.classList.add('picked');
@@ -301,7 +310,7 @@
 
   // Skip a step if every option in it has been switched off in admin.
   const flow = {
-    afterSchool: () => go(menu.mains.length ? 'main' : 'snack'),
+    afterSchool: () => menu.mains.length ? go('main') : flow.afterMain(),
     afterMain: () => go(menu.fruits.length ? 'fruit' : menu.treats.length ? 'treat' : 'snack'),
     afterFruit: () => go(menu.treats.length ? 'treat' : 'snack'),
     afterTreat: () => go(menu.snacks.length ? 'snack' : 'summary'),
@@ -326,8 +335,10 @@
     word: () => learn().words.length >= 3,
     match: c => (c.items || []).length >= 2,
     find: c => (c.items || []).length >= 2,
-    sentence: c => !!(c.picked && c.cat),
+    sentence: c => !!(c.picked && c.cat && sentenceTpls(c).length),
   };
+  // Sentence templates that have at least one of her trick words to blank out.
+  const sentenceTpls = c => TTLINES.SENTENCES.filter(t => t.replace(/\.$/, '').split(' ').some(w => w !== '{x}' && trickOf(w.replace('{cat}', c.cat))));
   function challengeThen(section, ctx, next) {
     const mode = learn().challenges;
     if (mode === 'off' || (mode === 'ends' && section !== 'start' && section !== 'snack') || ch.done.has(section)) return next();
@@ -469,7 +480,7 @@
 
     // TT reads the whole sentence first; two of its trick words are blanks she fills from two tiles.
     sentence(ctx, next) {
-      const tpl = rand(TTLINES.SENTENCES);
+      const tpl = rand(sentenceTpls(ctx));
       const text = TTLINES.sentence(tpl, ctx.cat, ctx.picked.name);
       const toks = tpl.replace(/\.$/, '').split(' ').map(t => t === '{x}' ? { v: ctx.picked.name, food: ctx.picked } : { v: t.replace('{cat}', ctx.cat) });
       const sayTok = v => trickOf(v) || v;   // "My" is spoken from the "my" clip
@@ -532,8 +543,17 @@
               ${lr.words.length && lr.challenges !== 'off' ? `<button class="pill" id="mywords">${ICON.star}<span>My words</span><b>${starCount}</b></button>` : ''}</div>
           </div>`,
       });
-      document.getElementById('start').onclick = () => {
+      let starting = false;
+      document.getElementById('start').onclick = async () => {
+        if (starting) return; starting = true;   // ignore a second excited tap while the menu is checked
         sfx.yes();
+        // The iPad may have sat on this screen since yesterday: check the day before starting.
+        const fresh = await loadMenu().catch(() => null);
+        if (fresh) {
+          const changed = fresh.forDate !== menu.forDate;
+          menu = fresh;
+          if (changed) return SCREENS.welcome();
+        }
         challengeThen('start', { section: 'start' }, () => go(menu.schoolLunch ? 'school' : (menu.mains.length ? 'main' : 'snack')));
       };
       const mw = document.getElementById('mywords');
@@ -641,21 +661,29 @@
       document.getElementById('over').onclick = () => { sfx.back(); SCREENS.welcome(); };
       const btn = document.getElementById('send');
       btn.onclick = async () => {
+        const screen = screenGen;
         btn.disabled = true; btn.classList.remove('pulse'); btn.textContent = 'Sending...';
+        // While it sends, she can't leave the screen (an answer arriving later would jump screens).
+        stopNudge();
+        document.getElementById('over').hidden = true; document.getElementById('back').classList.add('hide');
         sfx.tap();
         try {
           const r = await fetch('api/order', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000),
             body: JSON.stringify({
-              buying: !!pick.buying, togo: pick.route === 'togo' && pick.togo ? pick.togo.id : null,
+              forDate: menu.forDate, buying: !!pick.buying, togo: pick.route === 'togo' && pick.togo ? pick.togo.id : null,
               main: pick.main && pick.main.id, fruit: pick.fruit && pick.fruit.id,
               treat: pick.treat && pick.treat.id, snack: pick.snack && pick.snack.id,
             }),
           });
+          if (screen !== screenGen) return;
+          if (r.status === 409) return start();   // the iPad was showing an old day's menu
           if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
           go('done');
         } catch (e) {
+          if (screen !== screenGen) return;
           btn.disabled = false; btn.textContent = 'Try again'; btn.classList.add('pulse');
+          document.getElementById('over').hidden = false; document.getElementById('back').classList.remove('hide');
           const err = document.getElementById('err');
           err.hidden = false; err.textContent = line('oops');
           ttDo('tilt');
@@ -729,9 +757,10 @@
 
   // ---------- boot ----------
   // Reload the menu each time we return to the welcome screen so admin edits show up.
+  const loadMenu = async () => { const r = await fetch('api/menu', { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return r.json(); };
   async function start() {
     try {
-      menu = await (await fetch('api/menu', { cache: 'no-store' })).json();
+      menu = await loadMenu();
       // Warm up today's fixed lines (only the current day's versions of the {when} lines).
       const days = /\b(tomorrow|Monday|Tuesday|Wednesday|Thursday|Friday)\b/;
       prefetch([...TTLINES.fixedPhrases(menu.wiseguy ? 'wiseguy' : 'normal', menu.kidName)].filter(t => !days.test(t) || t.includes(menu.forLabel)));
@@ -742,4 +771,7 @@
     }
   }
   start();
+  // Coming back to the iPad (or sitting on the welcome screen a long time): refresh tomorrow's menu.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && current === 'welcome') start(); });
+  setInterval(() => { if (current === 'welcome' && !document.hidden) start(); }, 30 * 60e3);
 })();
