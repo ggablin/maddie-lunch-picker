@@ -45,7 +45,8 @@
   // from /api/tts; clips play one after another through Web Audio, which iPads allow once she taps.
   // If a clip can't be fetched, that phrase falls back to the device voice so she is never stuck.
   const L = () => TTLINES.LINES[menu && menu.wiseguy ? 'wiseguy' : 'normal'];
-  const line = key => TTLINES.fill(L()[key], { kid: menu.kidName, when: menu.forLabel });
+  // A line can be a single string or a list to pick from at random (so TT doesn't repeat himself).
+  const line = key => { const v = L()[key]; return TTLINES.fill(Array.isArray(v) ? rand(v) : v, { kid: menu.kidName, when: menu.forLabel }); };
   const ensureCtx = () => {
     audio = audio || new (window.AudioContext || window.webkitAudioContext)();
     if (audio.state === 'suspended') audio.resume();
@@ -258,7 +259,7 @@
       sfx.tap();
       pick[key] = item.none ? null : item;
       // Queue the whole reaction now (the food's name, then TT's line) so we know when he's done.
-      if (item.none) { say([item.name, line('noThanks')]); ttDo('nod'); ttSay(line('noThanks')); }
+      if (item.none) { const ok = line('noThanks'); say([item.name, ok]); ttDo('nod'); ttSay(ok); }
       else {
         const yum = rand(L().yum);
         say([item.name, yum]);
@@ -320,8 +321,8 @@
       let chosen = false;
       document.getElementById('yes').onclick = () => {
         if (chosen) return; chosen = true;
-        sfx.yes(); say(line('yesSchool'));
-        ttDo('nod'); ttSay(line('yesSchool'));
+        const yes = line('yesSchool'); sfx.yes(); say(yes);
+        ttDo('nod'); ttSay(yes);
         pick = { buying: true };
         afterSpeech(() => go(menu.snacks.length ? 'snack' : 'summary'), 1400);
       };

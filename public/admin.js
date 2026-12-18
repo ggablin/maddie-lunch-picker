@@ -37,6 +37,8 @@
       ? 'TT talks with ElevenLabs voices.'
       : 'ElevenLabs is not connected (set ELEVENLABS_API_KEY on the server), so TT uses the iPad voice for now.';
     $('warm').disabled = !data.tts;
+    $('nutrisliceUrl').value = menu.nutrisliceUrl === undefined ? data.defaultNutrislice : menu.nutrisliceUrl;
+    showSync(data.menuSync);
     menu.schoolLunch = menu.schoolLunch || {};
     $('login').hidden = true; $('ui').hidden = false;
     render(); loadOrders(); setDirty(false);
@@ -81,7 +83,7 @@
       const e = menu.schoolLunch[date] || {};
       const label = new Date(date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
       return `<div class="date-row ${e.noSchool ? 'noschool' : ''}" data-date="${date}">
-        <div class="d">${label}${date === nextDay ? '<small>Kiosk asks about this</small>' : ''}</div>
+        <div class="d">${label}${date === nextDay ? '<small>Kiosk asks about this</small>' : ''}${e.source === 'nutrislice' ? '<span class="hint" style="display:block;margin:0;font-size:12px">from school menu</span>' : ''}</div>
         ${thumb(e.name ? { art: e.art || 'tray', image: e.image } : { art: 'tray' })}
         <input type="text" data-f="name" placeholder="No school lunch listed" value="${esc(e.name)}">
         ${artSelect(e.art || 'tray')}
@@ -90,8 +92,13 @@
     }).join('');
     $('school').querySelectorAll('.date-row').forEach(row => {
       const date = row.dataset.date;
-      const entry = () => (menu.schoolLunch[date] = menu.schoolLunch[date] || { art: 'tray' });
-      const tidy = () => { const e = menu.schoolLunch[date]; if (e && !e.name && !e.noSchool && !e.image) delete menu.schoolLunch[date]; };
+      // Touching a day by hand marks it "manual", so the school-menu sync never overwrites it.
+      const entry = () => {
+        const e = (menu.schoolLunch[date] = menu.schoolLunch[date] || { art: 'tray' });
+        delete e.source; e.manual = true;
+        return e;
+      };
+      const tidy = () => {};   // keep emptied manual days: an empty manual day means "no school lunch", not "fill from menu"
       row.querySelector('[data-f=name]').oninput = ev => { entry().name = ev.target.value.trim(); tidy(); setDirty(); };
       row.querySelector('[data-f=art]').onchange = ev => { entry().art = ev.target.value; setDirty(); renderSchool(); };
       row.querySelector('[data-f=noSchool]').onchange = ev => { entry().noSchool = ev.target.checked || undefined; tidy(); setDirty(); renderSchool(); };
@@ -99,6 +106,23 @@
     });
   }
   $('more-days').onclick = () => { days += 15; renderSchool(); };
+
+  function showSync(s) {
+    if (!s) return;
+    const when = s.at ? new Date(s.at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+    $('sync-status').textContent = s.ok === null ? s.detail : `${s.ok ? 'Last sync' : 'Sync failed'}${when ? ' ' + when : ''}: ${s.detail}`;
+  }
+  $('nutrisliceUrl').oninput = e => { menu.nutrisliceUrl = e.target.value.trim(); setDirty(); };
+  $('sync').onclick = async () => {
+    if (dirty) return toast('Save first, then sync.');
+    $('sync').disabled = true; $('sync-status').textContent = 'Syncing...';
+    try {
+      const r = await api('/api/admin/menu-sync', { method: 'POST' });
+      menu = r.menu; menu.schoolLunch = menu.schoolLunch || {}; nextDay = r.nextDay;
+      showSync(r); renderSchool();
+    } catch (e) { $('sync-status').textContent = e.message; }
+    $('sync').disabled = false;
+  };
 
   // ---------- item lists ----------
   function renderLists() {

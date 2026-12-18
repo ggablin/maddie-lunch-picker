@@ -34,6 +34,16 @@ https://ggablin.github.io/maddie-lunch-picker/ is rebuilt from `main` on every p
 - Add `?wiseguy=1` to the URL (or use the link in the corner tag) to try wiseguy mode's lines.
 - Keep the kiosk's paths relative (`style.css`, `api/menu`) so it works under the `/maddie-lunch-picker/` path.
 
+## School lunch (Nutrislice)
+Oakview's menu comes from the district's Nutrislice site. Its public JSON feed, one week per request:
+`https://wdeptfordk12.api.nutrislice.com/menu/api/weeks/school/oakview-elementary/menu-type/lunch/YYYY/MM/DD/`
+- The server reads the next 4 weeks on startup and every 6 hours. Each school day gets the main lunch (the first entree under "Lunch") with its food photo. Weekdays with no menu between published days are marked no school (winter break).
+- Days a parent edits by hand in admin are marked manual and never overwritten.
+- Admin > School lunch has the menu link (paste a different Nutrislice page to switch schools) and a Sync now button.
+
+## TT's pronunciation
+`public/lines.js` has a `PRONOUNCE` table per mode. The screen keeps the normal spelling; only the text sent to ElevenLabs is respelled (for example "Fuhgeddaboudit" is sent as "forget about it"). Changing a respelling re-records just the affected lines.
+
 ## Deploy to Railway
 1. Push this folder to a GitHub repo and create a Railway service from it (start command `node server.js` is picked up from package.json).
 2. Add a **volume** mounted at `/data` (menu edits, photos and order history live there; without it they reset on every deploy).

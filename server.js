@@ -13,7 +13,7 @@ try {
   }
 } catch { /* no .env file */ }
 
-const { fixedPhrases } = require('./public/lines.js');
+const { fixedPhrases, spoken } = require('./public/lines.js');
 
 const PORT = Number(process.env.PORT) || 3000;
 // On Railway, mount a volume at /data so menu edits, photos and order history survive deploys.
@@ -198,7 +198,7 @@ function warmVoices() {
     for (const e of Object.values(menu.schoolLunch || {})) if (e && e.name) menuWords.add(e.name.trim());
     // Only the active mode is warmed; the other mode fills in on demand if it is switched on.
     const mode = menu.wiseguy ? 'wiseguy' : 'normal', voice = voiceFor(menu, mode);
-    const jobs = [...new Set([...fixedPhrases(mode, kid), ...menuWords])].map(t => [voice, t]);
+    const jobs = [...new Set([...fixedPhrases(mode, kid), ...menuWords])].map(t => [voice, spoken(t, mode)]);
     let made = 0, failed = 0, lastError = null;
     for (const [voice, text] of jobs) {
       const existed = fs.existsSync(path.join(TTS_DIR, ttsKey(voice, text) + '.mp3'));
@@ -208,6 +208,71 @@ function warmVoices() {
     return { total: jobs.length, made, failed, lastError };
   })().finally(() => { setTimeout(() => { warming = null; }, 0); });
   return warming;
+}
+
+// ---------- school lunch from Nutrislice ----------
+// The district publishes menus on Nutrislice, which has a public JSON feed per week:
+//   https://<district>.api.nutrislice.com/menu/api/weeks/school/<school>/menu-type/<type>/YYYY/MM/DD/
+// We read the next 4 weeks and fill in each school day's main lunch (name + food photo).
+// Days a parent edited by hand (no source: 'nutrislice') are never overwritten.
+const DEFAULT_NUTRISLICE = 'https://wdeptfordk12.nutrislice.com/menu/oakview-elementary/lunch';
+const parseNutrislice = url => {
+  const m = /^https?:\/\/([a-z0-9-]+)\.nutrislice\.com\/menu\/([^/?#]+)\/([^/?#]+)/i.exec((url || '').trim());
+  return m && { district: m[1], school: m[2], type: m[3] };
+};
+// Shorter names read better to a 5-year-old (and to TT).
+const cleanName = n => n.replace(/\b(Enriched|Homemade|Classic American|Fresh|Seasoned)\b/gi, '').replace(/\s+/g, ' ').trim();
+const ART_GUESS = [[/pizza|cruncher/i, 'pizza'], [/burger/i, 'burger'], [/taco/i, 'tacos'], [/nugget|tender|popcorn chicken/i, 'nuggets'],
+  [/hot ?dog/i, 'hotdog'], [/mac/i, 'mac'], [/grilled cheese/i, 'grilledcheese'], [/pasta|spaghetti|alfredo|ziti|meatball|lasagna/i, 'pasta']];
+const guessArt = n => (ART_GUESS.find(([re]) => re.test(n)) || [null, 'tray'])[1];
+let menuSync = { at: null, ok: null, detail: 'Not synced yet' };
+
+async function syncSchoolMenu() {
+  const cfg = getMenu().nutrisliceUrl;
+  const src = parseNutrislice(cfg === undefined ? DEFAULT_NUTRISLICE : cfg);
+  if (!src) { menuSync = { at: new Date().toISOString(), ok: false, detail: 'No Nutrislice link set' }; return menuSync; }
+  try {
+    const days = new Map();
+    for (let i = 0; i < 4; i++) {
+      const [y, m, d] = addDays(todayISO(), i * 7).split('-');
+      const url = `https://${src.district}.api.nutrislice.com/menu/api/weeks/school/${src.school}/menu-type/${src.type}/${y}/${m}/${d}/`;
+      const r = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!r.ok) throw new Error(`Nutrislice ${r.status} for week of ${y}-${m}-${d}`);
+      for (const day of (await r.json()).days || []) days.set(day.date, day.menu_items || []);
+    }
+    const mains = {}, holidays = new Set();
+    for (const [date, items] of days) {
+      if (items.some(i => i.is_holiday || (!i.food && /no school|closed|holiday|break/i.test(i.text || '')))) holidays.add(date);
+      // The first entree after the "Lunch" heading is the day's main meal; "On the Go" items are the daily alternates.
+      const lunchAt = items.findIndex(i => i.is_section_title && /lunch/i.test(i.text || ''));
+      const main = items.find((i, k) => k > lunchAt && i.food && i.category === 'entree');
+      if (main) mains[date] = main.food;
+    }
+    const lastPublished = Object.keys(mains).sort().pop();
+    const menu = getMenu();   // re-read so a parent's save in the meantime isn't lost
+    menu.schoolLunch = menu.schoolLunch || {};
+    let filled = 0, off = 0;
+    for (const date of [...days.keys()].sort()) {
+      if (date <= todayISO() || weekday(date) === 0 || weekday(date) === 6) continue;
+      const existing = menu.schoolLunch[date];
+      if (existing && existing.source !== 'nutrislice') continue;   // a parent set this day by hand
+      if (mains[date] && !holidays.has(date)) {
+        const name = cleanName(mains[date].name);
+        menu.schoolLunch[date] = { name, art: guessArt(name), image: mains[date].image_url || null, source: 'nutrislice' };
+        filled++;
+      } else if (holidays.has(date) || (lastPublished && date < lastPublished)) {
+        // A weekday with no menu in the middle of published weeks means no school (e.g. winter break).
+        menu.schoolLunch[date] = { noSchool: true, source: 'nutrislice' };
+        off++;
+      }
+    }
+    writeJson(MENU_FILE, menu);
+    menuSync = { at: new Date().toISOString(), ok: true, detail: `${filled} school lunches and ${off} days off, through ${lastPublished || 'n/a'}` };
+  } catch (e) {
+    menuSync = { at: new Date().toISOString(), ok: false, detail: e.message };
+  }
+  console.log('School menu sync:', menuSync.ok ? 'ok' : 'FAILED', '-', menuSync.detail);
+  return menuSync;
 }
 
 // ---------- http helpers ----------
@@ -303,7 +368,7 @@ const server = http.createServer(async (req, res) => {
       const mode = url.searchParams.get('mode') === 'wiseguy' ? 'wiseguy' : 'normal';
       if (!allowedPhrases(menu).has(text)) return send(res, 400, { error: 'Not a TT phrase' });
       try {
-        const file = await ttsFile(voiceFor(menu, mode), text);
+        const file = await ttsFile(voiceFor(menu, mode), spoken(text, mode));
         // The URL carries the voice id, so a long browser cache is safe.
         res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=31536000, immutable' });
         return fs.createReadStream(file).pipe(res);
@@ -353,7 +418,8 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin/')) {
       if (!ADMIN_PIN) return send(res, 503, { error: 'Set the ADMIN_PIN variable to use admin' });
       if (!isAdmin(req)) return send(res, 401, { error: 'Wrong PIN' });
-      if (p === '/api/admin/menu' && req.method === 'GET') return send(res, 200, { menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date, today: todayISO(), voices: VOICES, tts: !!ELEVEN_KEY() });
+      if (p === '/api/admin/menu' && req.method === 'GET') return send(res, 200, { menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date, today: todayISO(), voices: VOICES, tts: !!ELEVEN_KEY(), menuSync, defaultNutrislice: DEFAULT_NUTRISLICE });
+      if (p === '/api/admin/menu-sync' && req.method === 'POST') { const r = await syncSchoolMenu(); warmVoices(); return send(res, 200, { ...r, menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date }); }
       if (p === '/api/admin/menu' && req.method === 'PUT') {
         const m = await readBody(req);
         const err = validMenu(m);
@@ -395,5 +461,8 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`Lunch picker on http://localhost:${PORT}  (data: ${DATA_DIR})`);
   if (!ADMIN_PIN) console.warn('ADMIN_PIN is not set: admin page is locked.');
-  if (ELEVEN_KEY()) warmVoices(); else console.warn('ELEVENLABS_API_KEY is not set: TT uses the device voice.');
+  if (!ELEVEN_KEY()) console.warn('ELEVENLABS_API_KEY is not set: TT uses the device voice.');
+  const syncAndWarm = () => syncSchoolMenu().finally(() => warmVoices());
+  syncAndWarm();
+  setInterval(syncAndWarm, 6 * 3600e3);
 });
