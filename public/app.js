@@ -376,7 +376,8 @@
       afterSpeech(next, 1500);
     }, 400);
   }
-  // Shared tap handling for "find the right tile" games.
+  // Shared tap handling for "find the right tile" games. These tiles are deliberately not read-along
+  // (no data-read): TT says the answer, so lighting it up would give it away.
   function quiz({ target, isRight, trick, next, reveal }) {
     let misses = 0, over = false;
     const tiles = [...app.querySelectorAll('.tile')];
@@ -410,7 +411,7 @@
       const n = small() ? 3 : 4;
       const opts = shuffle([target, ...shuffle(lr.words.filter(w => w.toLowerCase() !== target.toLowerCase())).slice(0, n - 1)]);
       chFrame(ctx.section === 'start' ? "Today's word!" : 'Find the word!', [line(ctx.section === 'start' ? 'todayWord' : 'findWord'), target],
-        `<div class="tiles n${n}">${opts.map((w, i) => `<button class="tile" style="--i:${i}" data-v="${esc(w)}">${readable(w)}</button>`).join('')}</div>`);
+        `<div class="tiles n${n}">${opts.map((w, i) => `<button class="tile" style="--i:${i}" data-v="${esc(w)}">${esc(w)}</button>`).join('')}</div>`);
       prefetch([target, line('right'), line('tryAgain')]);
       quiz({ target, isRight: v => v === target, trick: target, next });
     },
@@ -420,7 +421,7 @@
       const opts = shuffle([target, ...shuffle(ctx.items.filter(i => i !== target)).slice(0, 2)]);
       chFrame('Which one says it?', [line('findFood'), target.name],
         `<div class="tiles food n${opts.length}">${opts.map((it, i) => `<button class="tile" style="--i:${i}" data-v="${esc(it.id)}">
-          <span class="tile-pic" hidden>${artFor(it)}</span>${readable(it.name)}</button>`).join('')}</div>`);
+          <span class="tile-pic" hidden>${artFor(it)}</span><span>${esc(it.name)}</span></button>`).join('')}</div>`);
       // Second miss: the right tile glows and shows its picture.
       quiz({ target: target.name, isRight: v => v === target.id, next, reveal: el => { const p = el.querySelector('.tile-pic'); if (p) p.hidden = false; } });
     },
