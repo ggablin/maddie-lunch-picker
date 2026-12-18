@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Lunch menu admin</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff4dd">
+  <link rel="icon" href="/icons/icon-180.png">
+  <style>
+    :root { --ink: #2b2420; --muted: #7a6f66; --line: #e7ddd0; --bg: #fbf7f1; --card: #fff; --accent: #e8702a; --go: #2a9d50; --bad: #c73b3b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+    header { position: sticky; top: 0; z-index: 5; background: rgba(251, 247, 241, .94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); padding: max(12px, env(safe-area-inset-top)) 16px 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    header h1 { font-size: 19px; margin: 0 auto 0 0; }
+    main { max-width: 860px; margin: 0 auto; padding: 16px 16px 80px; }
+    section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 0 0 16px; }
+    h2 { font-size: 17px; margin: 0 0 4px; }
+    .hint { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+    button, .btn { font: inherit; font-weight: 600; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 9px 14px; cursor: pointer; min-height: 42px; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+    button:disabled { opacity: .5; }
+    input[type=text], input[type=password], select { font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; background: #fff; min-height: 42px; width: 100%; color: var(--ink); }
+    .row { display: grid; grid-template-columns: 64px 1fr 150px auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+    .row:first-of-type { border-top: 0; }
+    .row.off .thumb, .row.off input[type=text] { opacity: .4; }
+    .thumb { width: 64px; height: 52px; border-radius: 8px; background: #fff8e8; border: 1px solid var(--line); display: grid; place-items: center; overflow: hidden; cursor: pointer; position: relative; }
+    .thumb svg { width: 100%; height: 100%; }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .tools { display: flex; gap: 6px; align-items: center; }
+    .switch { position: relative; width: 52px; height: 30px; flex: none; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch span { position: absolute; inset: 0; background: #d9cfc3; border-radius: 99px; transition: .15s; cursor: pointer; }
+    .switch span::after { content: ""; position: absolute; width: 24px; height: 24px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .15s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+    .switch input:checked + span { background: var(--go); }
+    .switch input:checked + span::after { transform: translateX(22px); }
+    .icon { width: 42px; padding: 0; display: grid; place-items: center; }
+    .icon svg { width: 20px; height: 20px; }
+    .date-row { display: grid; grid-template-columns: 112px 64px 1fr 150px auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+    .date-row .d { font-weight: 600; font-size: 14px; }
+    .date-row .d small { display: block; color: var(--accent); font-weight: 700; }
+    .date-row.noschool input[type=text], .date-row.noschool select, .date-row.noschool .thumb { opacity: .35; pointer-events: none; }
+    label.chk { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--muted); white-space: nowrap; }
+    .settings { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    td, th { text-align: left; padding: 8px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; border-top: 0; }
+    .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 12px; font-weight: 600; opacity: 0; transition: .2s; pointer-events: none; max-width: 90vw; }
+    .toast.show { opacity: 1; }
+    .dirty { color: var(--accent); font-weight: 700; font-size: 14px; }
+    #login { max-width: 360px; margin: 18vh auto; text-align: center; }
+    #login input { text-align: center; font-size: 22px; letter-spacing: .2em; margin: 12px 0; }
+    @media (max-width: 640px) {
+      .row { grid-template-columns: 56px 1fr auto; }
+      .row select { grid-column: 2 / 4; }
+      .date-row { grid-template-columns: 1fr 56px; }
+      .date-row input[type=text], .date-row select { grid-column: 1 / 3; }
+      .settings { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="login" hidden>
+    <h2>Parents only</h2>
+    <p class="hint">Enter the admin PIN.</p>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+    <button class="primary" id="go" style="width:100%">Open menu editor</button>
+    <p><a href="/">Back to the kiosk</a></p>
+  </div>
+  <div id="ui" hidden>
+    <header>
+      <h1>Lunch menu</h1>
+      <span class="dirty" id="dirty" hidden>Unsaved changes</span>
+      <a class="btn" href="/">Kiosk</a>
+      <button class="primary" id="save">Save</button>
+    </header>
+    <main>
+      <section>
+        <h2>School lunch</h2>
+        <p class="hint">The kiosk asks about the next school day. Leave a day blank and she goes straight to packing. Tick "No school" for holidays and the kiosk skips that day. Tap a picture to use a photo.</p>
+        <div id="school"></div>
+        <button id="more-days" class="ghost">Show more days</button>
+      </section>
+      <div id="lists"></div>
+      <section>
+        <h2>Settings</h2>
+        <div class="settings">
+          <label>Name <input type="text" id="kidName"></label>
+          <label class="chk"><span class="switch"><input type="checkbox" id="readAloud"><span></span></span> Read words aloud</label>
+          <label class="chk"><span class="switch"><input type="checkbox" id="sounds"><span></span></span> Tap sounds</label>
+        </div>
+      </section>
+      <section>
+        <h2>Notifications</h2>
+        <p class="hint">Sends a test message to every channel set up on the server.</p>
+        <button id="test">Send test message</button>
+        <pre id="test-out" class="hint" style="white-space:pre-wrap"></pre>
+      </section>
+      <section>
+        <h2>Order history</h2>
+        <table><thead><tr><th>For</th><th>Lunch</th><th>Snack</th><th>Placed</th></tr></thead><tbody id="orders"></tbody></table>
+      </section>
+    </main>
+  </div>
+  <input type="file" id="file" accept="image/*" hidden>
+  <div class="toast" id="toast"></div>
+  <script src="/art.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>

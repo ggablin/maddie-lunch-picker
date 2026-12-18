@@ -1,0 +1,274 @@
+// Maddie's Lunch Picker - zero-dependency Node server.
+// Serves the kiosk PWA, the admin page, the menu config, and sends the order notification.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = Number(process.env.PORT) || 3000;
+// On Railway, mount a volume at /data so menu edits, photos and order history survive deploys.
+const DATA_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : path.join(__dirname, 'data'));
+const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
+const MENU_FILE = path.join(DATA_DIR, 'menu.json');
+const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const TZ = process.env.TZ_NAME || 'America/New_York';
+const ON_RAILWAY = !!process.env.RAILWAY_ENVIRONMENT;
+// Locally the admin PIN defaults to "dev"; on Railway it must be set or admin stays locked.
+const ADMIN_PIN = process.env.ADMIN_PIN || (ON_RAILWAY ? null : 'dev');
+
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+// ---------- storage ----------
+function readJson(file, fallback) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
+}
+function writeJson(file, data) {
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
+  fs.renameSync(tmp, file); // atomic swap so a crash never leaves half a file
+}
+if (!fs.existsSync(MENU_FILE)) {
+  writeJson(MENU_FILE, readJson(path.join(__dirname, 'seed-menu.json'), {}));
+  console.log('Seeded menu at', MENU_FILE);
+}
+const getMenu = () => readJson(MENU_FILE, {});
+const getOrders = () => readJson(ORDERS_FILE, []);
+
+// ---------- dates ----------
+// Today's date in the family's time zone, as YYYY-MM-DD.
+function todayISO() {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  return p; // en-CA formats as YYYY-MM-DD
+}
+function addDays(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + n));
+  return dt.toISOString().slice(0, 10);
+}
+function weekday(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0 Sun .. 6 Sat
+}
+// The next school day after today: a weekday the menu hasn't marked as "no school".
+function nextSchoolDay(menu) {
+  const today = todayISO();
+  for (let i = 1; i <= 30; i++) {
+    const day = addDays(today, i);
+    const wd = weekday(day);
+    if (wd === 0 || wd === 6) continue;
+    const entry = (menu.schoolLunch || {})[day];
+    if (entry && entry.noSchool) continue;
+    return { date: day, isTomorrow: i === 1 };
+  }
+  return { date: addDays(today, 1), isTomorrow: true };
+}
+function dayLabel(iso, isTomorrow) {
+  if (isTomorrow) return 'tomorrow';
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+}
+function longDate(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+// ---------- notifications ----------
+function orderText(kid, order) {
+  const when = longDate(order.forDate);
+  const lunch = order.buying
+    ? `Buying school lunch (${order.schoolLunch})`
+    : `Packing: ${[order.main, order.fruit, order.treat].filter(Boolean).join(', ')}`;
+  return `${kid}'s lunch for ${when}: ${lunch}. Snack: ${order.snack || 'none'}.`;
+}
+
+async function notify(subject, text) {
+  const results = [];
+  const emails = (process.env.NOTIFY_EMAILS || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (process.env.RESEND_API_KEY && emails.length) {
+    try {
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: process.env.NOTIFY_FROM || 'Lunch Picker <onboarding@resend.dev>', to: emails, subject, text }),
+      });
+      results.push({ channel: 'email', ok: r.ok, status: r.status, detail: r.ok ? undefined : (await r.text()).slice(0, 300) });
+    } catch (e) { results.push({ channel: 'email', ok: false, detail: e.message }); }
+  }
+  if (process.env.NTFY_TOPIC) {
+    // ntfy.sh: free push notifications to the ntfy phone app. Pick a long random topic name.
+    try {
+      const server = process.env.NTFY_SERVER || 'https://ntfy.sh';
+      const r = await fetch(`${server}/${encodeURIComponent(process.env.NTFY_TOPIC)}`, {
+        method: 'POST',
+        headers: { Title: subject, Tags: 'lunch' },
+        body: text,
+      });
+      results.push({ channel: 'push', ok: r.ok, status: r.status });
+    } catch (e) { results.push({ channel: 'push', ok: false, detail: e.message }); }
+  }
+  if (!results.length) results.push({ channel: 'none', ok: false, detail: 'No notification channel configured (set RESEND_API_KEY + NOTIFY_EMAILS, or NTFY_TOPIC)' });
+  return results;
+}
+
+// ---------- http helpers ----------
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp',
+};
+function send(res, status, body, headers = {}) {
+  const isObj = typeof body === 'object' && !Buffer.isBuffer(body);
+  res.writeHead(status, { 'Content-Type': isObj ? 'application/json' : 'text/plain', 'Cache-Control': 'no-store', ...headers });
+  res.end(isObj ? JSON.stringify(body) : body);
+}
+function serveFile(res, root, rel) {
+  const file = path.normalize(path.join(root, rel));
+  if (!file.startsWith(root)) return send(res, 403, 'Forbidden');
+  fs.readFile(file, (err, buf) => {
+    if (err) return send(res, 404, 'Not found');
+    // Short cache so menu/app edits show up on the iPad without a reinstall.
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'public, max-age=60' });
+    res.end(buf);
+  });
+}
+function readBody(req, limit = 8 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > limit) { reject(new Error('Too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch { reject(new Error('Bad JSON')); } });
+    req.on('error', reject);
+  });
+}
+function isAdmin(req) {
+  if (!ADMIN_PIN) return false;
+  const given = String(req.headers['x-admin-pin'] || '');
+  const a = Buffer.from(given), b = Buffer.from(ADMIN_PIN);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+// Light rate limit on order submits so a leaked URL can't spam our inboxes.
+const recentOrders = [];
+function rateLimited() {
+  const now = Date.now();
+  while (recentOrders.length && now - recentOrders[0] > 3600e3) recentOrders.shift();
+  if (recentOrders.length >= 15) return true;
+  recentOrders.push(now);
+  return false;
+}
+
+// ---------- menu shaping ----------
+const LISTS = ['mains', 'fruits', 'treats', 'snacks'];
+function publicMenu() {
+  const menu = getMenu();
+  const { date, isTomorrow } = nextSchoolDay(menu);
+  const entry = (menu.schoolLunch || {})[date];
+  const out = {
+    kidName: menu.kidName || 'Maddie',
+    readAloud: menu.readAloud !== false,
+    sounds: menu.sounds !== false,
+    forDate: date,
+    forLabel: dayLabel(date, isTomorrow),
+    schoolLunch: entry && entry.name && !entry.noSchool ? { name: entry.name, art: entry.art || 'tray', image: entry.image || null } : null,
+  };
+  for (const k of LISTS) out[k] = (menu[k] || []).filter(i => i.available !== false).map(({ id, name, art, image }) => ({ id, name, art, image }));
+  return out;
+}
+function validMenu(m) {
+  if (!m || typeof m !== 'object') return 'Menu must be an object';
+  for (const k of LISTS) {
+    if (!Array.isArray(m[k])) return `${k} must be a list`;
+    for (const i of m[k]) if (!i.id || !i.name) return `Every item in ${k} needs an id and name`;
+  }
+  if (m.schoolLunch && typeof m.schoolLunch !== 'object') return 'schoolLunch must be an object keyed by date';
+  for (const d of Object.keys(m.schoolLunch || {})) if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return `Bad date ${d}`;
+  return null;
+}
+
+// ---------- routes ----------
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  const p = url.pathname;
+  try {
+    if (p === '/healthz') return send(res, 200, 'ok');
+
+    if (p === '/api/menu' && req.method === 'GET') return send(res, 200, publicMenu());
+
+    if (p === '/api/order' && req.method === 'POST') {
+      if (rateLimited()) return send(res, 429, { error: 'Too many orders, try again later' });
+      const body = await readBody(req, 64 * 1024);
+      const menu = getMenu();
+      const pub = publicMenu();
+      const find = (list, id) => id ? (menu[list] || []).find(i => i.id === id) : null;
+      const order = {
+        id: crypto.randomUUID(),
+        placedAt: new Date().toISOString(),
+        forDate: pub.forDate,
+        buying: !!body.buying && !!pub.schoolLunch,
+        schoolLunch: body.buying && pub.schoolLunch ? pub.schoolLunch.name : null,
+        main: body.buying ? null : find('mains', body.main)?.name || null,
+        fruit: body.buying ? null : find('fruits', body.fruit)?.name || null,
+        treat: body.buying ? null : find('treats', body.treat)?.name || null,
+        snack: find('snacks', body.snack)?.name || null,
+      };
+      if (!order.buying && !order.main) return send(res, 400, { error: 'Pick a lunch first' });
+      // One order per school day: a re-order replaces the earlier one.
+      const orders = getOrders().filter(o => o.forDate !== order.forDate);
+      orders.push(order);
+      writeJson(ORDERS_FILE, orders.slice(-500));
+      const kid = pub.kidName;
+      const text = orderText(kid, order);
+      const results = await notify(`${kid}'s lunch order`, text);
+      console.log('Order', text, JSON.stringify(results));
+      return send(res, 200, { ok: true, order, text, notified: results.some(r => r.ok) });
+    }
+
+    // Latest order for the next school day. Plain-text summary is ready for an Alexa skill or Shortcut later.
+    if (p === '/api/order/next' && req.method === 'GET') {
+      if (!ADMIN_PIN || (!isAdmin(req) && url.searchParams.get('pin') !== ADMIN_PIN)) return send(res, 401, { error: 'PIN required' });
+      const pub = publicMenu();
+      const o = getOrders().find(x => x.forDate === pub.forDate);
+      return send(res, 200, { forDate: pub.forDate, order: o || null, text: o ? orderText(pub.kidName, o) : `${pub.kidName} hasn't ordered yet.` });
+    }
+
+    if (p.startsWith('/api/admin/')) {
+      if (!ADMIN_PIN) return send(res, 503, { error: 'Set the ADMIN_PIN variable to use admin' });
+      if (!isAdmin(req)) return send(res, 401, { error: 'Wrong PIN' });
+      if (p === '/api/admin/menu' && req.method === 'GET') return send(res, 200, { menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date, today: todayISO() });
+      if (p === '/api/admin/menu' && req.method === 'PUT') {
+        const m = await readBody(req);
+        const err = validMenu(m);
+        if (err) return send(res, 400, { error: err });
+        writeJson(MENU_FILE, m);
+        return send(res, 200, { ok: true });
+      }
+      if (p === '/api/admin/orders' && req.method === 'GET') return send(res, 200, getOrders().slice().reverse());
+      if (p === '/api/admin/upload' && req.method === 'POST') {
+        const { dataUrl } = await readBody(req);
+        const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(dataUrl || '');
+        if (!m) return send(res, 400, { error: 'Expected a JPEG, PNG or WebP image' });
+        const name = crypto.randomBytes(8).toString('hex') + '.' + (m[1] === 'jpeg' ? 'jpg' : m[1]);
+        fs.writeFileSync(path.join(UPLOAD_DIR, name), Buffer.from(m[2], 'base64'));
+        return send(res, 200, { url: '/uploads/' + name });
+      }
+      if (p === '/api/admin/test-notify' && req.method === 'POST') {
+        const results = await notify('Lunch Picker test', 'Test message from the lunch picker. If you see this, notifications work.');
+        return send(res, 200, { results });
+      }
+      return send(res, 404, { error: 'Unknown admin route' });
+    }
+
+    if (p.startsWith('/uploads/')) return serveFile(res, UPLOAD_DIR, p.slice('/uploads/'.length));
+    if (p === '/' ) return serveFile(res, PUBLIC_DIR, 'index.html');
+    if (p === '/admin') return serveFile(res, PUBLIC_DIR, 'admin.html');
+    return serveFile(res, PUBLIC_DIR, p.slice(1));
+  } catch (e) {
+    console.error(e);
+    return send(res, 500, { error: e.message });
+  }
+});
+
+server.listen(PORT, () => {
+  console.log(`Lunch picker on http://localhost:${PORT}  (data: ${DATA_DIR})`);
+  if (!ADMIN_PIN) console.warn('ADMIN_PIN is not set: admin page is locked.');
+});

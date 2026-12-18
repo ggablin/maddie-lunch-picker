@@ -1,0 +1,29 @@
+{
+  "kidName": "Maddie",
+  "readAloud": true,
+  "sounds": true,
+  "schoolLunch": {
+    "2026-12-18": { "name": "Tacos", "art": "tacos" }
+  },
+  "mains": [
+    { "id": "pbj", "name": "PB&J", "art": "pbj", "available": true },
+    { "id": "turkey", "name": "Turkey Sandwich", "art": "turkey", "available": true },
+    { "id": "mac", "name": "Mac & Cheese", "art": "mac", "available": true },
+    { "id": "pasta", "name": "Pasta", "art": "pasta", "available": true }
+  ],
+  "fruits": [
+    { "id": "apple", "name": "Apple Slices", "art": "apple", "available": true },
+    { "id": "grapes", "name": "Grapes", "art": "grapes", "available": true },
+    { "id": "strawberries", "name": "Strawberries", "art": "strawberries", "available": true }
+  ],
+  "treats": [
+    { "id": "candy", "name": "Candy", "art": "candy", "available": true },
+    { "id": "cookies", "name": "Cookies", "art": "cookies", "available": true }
+  ],
+  "snacks": [
+    { "id": "funyuns", "name": "Funyuns", "art": "funyuns", "available": true },
+    { "id": "pretzels", "name": "Pretzels", "art": "pretzels", "available": true },
+    { "id": "sunchips", "name": "Sun Chips", "art": "sunchips", "available": true },
+    { "id": "goldfish", "name": "Goldfish", "art": "goldfish", "available": true }
+  ]
+}

@@ -1,0 +1,166 @@
+(function () {
+  const $ = id => document.getElementById(id);
+  const LISTS = [
+    { key: 'mains', title: 'Packed lunch', hint: 'Shown when she taps the red X on school lunch.' },
+    { key: 'fruits', title: 'Fruit' },
+    { key: 'treats', title: 'Treats', hint: 'A "No thanks" choice is added automatically.' },
+    { key: 'snacks', title: 'Snacks' },
+  ];
+  const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+  let pin = localStorage.getItem('lunchPin') || '';
+  let menu = null, nextDay = null, today = null, days = 15, dirty = false;
+
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
+  function setDirty(v = true) { dirty = v; $('dirty').hidden = !v; }
+  window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  async function api(path, opts = {}) {
+    const r = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin, ...(opts.headers || {}) } });
+    const body = await r.json().catch(() => ({}));
+    if (r.status === 401) { showLogin(); throw new Error('Wrong PIN'); }
+    if (!r.ok) throw new Error(body.error || `Error ${r.status}`);
+    return body;
+  }
+
+  function showLogin() { $('ui').hidden = true; $('login').hidden = false; $('pin').focus(); }
+  $('go').onclick = async () => { pin = $('pin').value.trim(); try { await load(); localStorage.setItem('lunchPin', pin); } catch (e) { toast(e.message); } };
+  $('pin').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
+
+  async function load() {
+    const data = await api('/api/admin/menu');
+    menu = data.menu; nextDay = data.nextDay; today = data.today;
+    menu.schoolLunch = menu.schoolLunch || {};
+    $('login').hidden = true; $('ui').hidden = false;
+    render(); loadOrders(); setDirty(false);
+  }
+
+  const artSelect = (val) => `<select data-f="art">${ART_KEYS.map(k => `<option value="${k}" ${k === val ? 'selected' : ''}>${k}</option>`).join('')}</select>`;
+  const thumb = item => `<div class="thumb" data-f="photo" title="Tap to use a photo">${item && (item.image || item.art) ? artFor(item) : ''}</div>`;
+
+  // ---------- photo upload: shrink on the device first so uploads stay small ----------
+  let photoTarget = null;
+  $('file').onchange = async () => {
+    const f = $('file').files[0]; $('file').value = '';
+    if (!f || !photoTarget) return;
+    try {
+      const img = await createImageBitmap(f);
+      const scale = Math.min(1, 800 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const { url } = await api('/api/admin/upload', { method: 'POST', body: JSON.stringify({ dataUrl: c.toDataURL('image/jpeg', 0.85) }) });
+      photoTarget.image = url; setDirty(); render(); toast('Photo added. Tap Save.');
+    } catch (e) { toast('Photo failed: ' + e.message); }
+  };
+  function choosePhoto(item) {
+    if (item.image && confirm('Remove this photo and go back to the drawing?')) { delete item.image; setDirty(); render(); return; }
+    if (item.image) return;
+    photoTarget = item; $('file').click();
+  }
+
+  // ---------- school lunch days ----------
+  function upcoming() {
+    const out = []; let [y, m, d] = today.split('-').map(Number);
+    let dt = new Date(Date.UTC(y, m - 1, d));
+    while (out.length < days) {
+      dt = new Date(dt.getTime() + 864e5);
+      const wd = dt.getUTCDay(); if (wd === 0 || wd === 6) continue;
+      out.push(dt.toISOString().slice(0, 10));
+    }
+    return out;
+  }
+  function renderSchool() {
+    $('school').innerHTML = upcoming().map(date => {
+      const e = menu.schoolLunch[date] || {};
+      const label = new Date(date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+      return `<div class="date-row ${e.noSchool ? 'noschool' : ''}" data-date="${date}">
+        <div class="d">${label}${date === nextDay ? '<small>Kiosk asks about this</small>' : ''}</div>
+        ${thumb(e.name ? { art: e.art || 'tray', image: e.image } : { art: 'tray' })}
+        <input type="text" data-f="name" placeholder="No school lunch listed" value="${esc(e.name)}">
+        ${artSelect(e.art || 'tray')}
+        <label class="chk"><input type="checkbox" data-f="noSchool" ${e.noSchool ? 'checked' : ''}> No school</label>
+      </div>`;
+    }).join('');
+    $('school').querySelectorAll('.date-row').forEach(row => {
+      const date = row.dataset.date;
+      const entry = () => (menu.schoolLunch[date] = menu.schoolLunch[date] || { art: 'tray' });
+      const tidy = () => { const e = menu.schoolLunch[date]; if (e && !e.name && !e.noSchool && !e.image) delete menu.schoolLunch[date]; };
+      row.querySelector('[data-f=name]').oninput = ev => { entry().name = ev.target.value.trim(); tidy(); setDirty(); };
+      row.querySelector('[data-f=art]').onchange = ev => { entry().art = ev.target.value; setDirty(); renderSchool(); };
+      row.querySelector('[data-f=noSchool]').onchange = ev => { entry().noSchool = ev.target.checked || undefined; tidy(); setDirty(); renderSchool(); };
+      row.querySelector('[data-f=photo]').onclick = () => choosePhoto(entry());
+    });
+  }
+  $('more-days').onclick = () => { days += 15; renderSchool(); };
+
+  // ---------- item lists ----------
+  function renderLists() {
+    $('lists').innerHTML = LISTS.map(L => `<section data-list="${L.key}">
+      <h2>${L.title}</h2>${L.hint ? `<p class="hint">${L.hint}</p>` : '<p class="hint">Switch off anything you are out of and it disappears from the kiosk.</p>'}
+      ${menu[L.key].map((it, i) => `<div class="row ${it.available === false ? 'off' : ''}" data-i="${i}">
+        ${thumb(it)}
+        <input type="text" data-f="name" value="${esc(it.name)}">
+        ${artSelect(it.art)}
+        <div class="tools">
+          <label class="switch" title="Available"><input type="checkbox" data-f="available" ${it.available !== false ? 'checked' : ''}><span></span></label>
+          <button class="icon ghost" data-f="del" aria-label="Delete">${TRASH}</button>
+        </div></div>`).join('')}
+      <button data-f="add" class="ghost">+ Add item</button></section>`).join('');
+
+    $('lists').querySelectorAll('section').forEach(sec => {
+      const list = menu[sec.dataset.list];
+      sec.querySelector('[data-f=add]').onclick = () => {
+        const name = prompt('Name (this is the word she reads):'); if (!name) return;
+        const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36).slice(-4);
+        list.push({ id, name: name.trim(), art: 'tray', available: true }); setDirty(); renderLists();
+      };
+      sec.querySelectorAll('.row').forEach(row => {
+        const it = list[+row.dataset.i];
+        row.querySelector('[data-f=name]').oninput = e => { it.name = e.target.value; setDirty(); };
+        row.querySelector('[data-f=art]').onchange = e => { it.art = e.target.value; setDirty(); renderLists(); };
+        row.querySelector('[data-f=available]').onchange = e => { it.available = e.target.checked; row.classList.toggle('off', !it.available); setDirty(); };
+        row.querySelector('[data-f=photo]').onclick = () => choosePhoto(it);
+        row.querySelector('[data-f=del]').onclick = () => { if (confirm(`Delete ${it.name}? (Switching it off is usually enough.)`)) { list.splice(+row.dataset.i, 1); setDirty(); renderLists(); } };
+      });
+    });
+  }
+
+  function render() {
+    renderSchool(); renderLists();
+    $('kidName').value = menu.kidName || 'Maddie';
+    $('readAloud').checked = menu.readAloud !== false;
+    $('sounds').checked = menu.sounds !== false;
+  }
+  $('kidName').oninput = e => { menu.kidName = e.target.value.trim() || 'Maddie'; setDirty(); };
+  $('readAloud').onchange = e => { menu.readAloud = e.target.checked; setDirty(); };
+  $('sounds').onchange = e => { menu.sounds = e.target.checked; setDirty(); };
+
+  $('save').onclick = async () => {
+    for (const L of LISTS) if (menu[L.key].some(i => !i.name.trim())) return toast(`Every ${L.title.toLowerCase()} item needs a name`);
+    $('save').disabled = true;
+    try { await api('/api/admin/menu', { method: 'PUT', body: JSON.stringify(menu) }); setDirty(false); toast('Saved. The kiosk picks it up on its next order.'); }
+    catch (e) { toast(e.message); }
+    $('save').disabled = false;
+  };
+
+  $('test').onclick = async () => {
+    $('test').disabled = true; $('test-out').textContent = 'Sending...';
+    try {
+      const { results } = await api('/api/admin/test-notify', { method: 'POST' });
+      $('test-out').textContent = results.map(r => `${r.channel}: ${r.ok ? 'sent' : 'FAILED'}${r.detail ? ' - ' + r.detail : ''}`).join('\n');
+    } catch (e) { $('test-out').textContent = e.message; }
+    $('test').disabled = false;
+  };
+
+  async function loadOrders() {
+    const orders = await api('/api/admin/orders');
+    $('orders').innerHTML = orders.length ? orders.slice(0, 40).map(o => `<tr>
+      <td>${new Date(o.forDate + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })}</td>
+      <td>${o.buying ? `School: ${esc(o.schoolLunch)}` : esc([o.main, o.fruit, o.treat].filter(Boolean).join(', '))}</td>
+      <td>${esc(o.snack || '')}</td>
+      <td>${new Date(o.placedAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</td></tr>`).join('')
+      : '<tr><td colspan="4" class="hint">No orders yet.</td></tr>';
+  }
+
+  if (pin) load().catch(() => showLogin()); else showLogin();
+})();

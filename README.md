@@ -1,0 +1,43 @@
+# Maddie's Lunch Picker
+
+A kiosk-style lunch ordering app for the family iPad. Zero dependencies: Node 18+ only.
+
+Flow: Welcome -> School lunch (check / X) -> [Packed lunch -> Fruit -> Treat] -> Snack -> "Here's your order!" -> Send it -> confetti.
+TT, her stuffed tiger, rides along as an animated mascot: waves hello, gulps down each food she picks (it flies into him), cheers in a squeaky voice, tilts his head when she says no to school lunch, reminds her if she wanders off, giggles when she taps him, and dances next to a photo of the real TT when the order is placed. A paw-print trail at the top shows how many steps are left. Works in portrait and landscape.
+
+When she sends it, both parents get: `Maddie's lunch for Friday, Dec 18: Buying school lunch (Tacos). Snack: Funyuns.`
+
+## Run locally
+```
+node server.js
+```
+Open http://localhost:3000 (kiosk) and http://localhost:3000/admin (PIN `dev` locally).
+
+## Parent admin (`/admin`)
+- **School lunch:** type the lunch next to each date. Blank = she goes straight to packing. Tick **No school** for holidays and the kiosk skips that day (Friday dinner asks about Monday automatically).
+- **Out of something?** Flip its switch off and it disappears from the kiosk. Flip it back on when you restock.
+- **Photos:** tap any picture to use a real photo (snap the actual Funyuns bag). Real packaging is easier for a 5-year-old to recognize than a drawing.
+- **Hidden door on the iPad:** press and hold the orange "Hi Maddie!" sign for 2 seconds to open admin from the home-screen app.
+- **Order history** is at the bottom.
+
+## Deploy to Railway
+1. Push this folder to a GitHub repo and create a Railway service from it (start command `node server.js` is picked up from package.json).
+2. Add a **volume** mounted at `/data` (menu edits, photos and order history live there; without it they reset on every deploy).
+3. Set variables:
+   - `ADMIN_PIN` (required on Railway; admin stays locked without it)
+   - Email via Resend: `RESEND_API_KEY`, `NOTIFY_EMAILS=you@x.com,wife@y.com`, `NOTIFY_FROM="Lunch Counter <lunch@your-verified-domain>"`
+   - and/or phone push via ntfy (free, no account): `NTFY_TOPIC=<long random string>`, then subscribe to that topic in the ntfy app on both phones.
+4. Generate a domain, open `/admin`, tap **Send test message**.
+
+## iPad setup
+1. Open the Railway URL in Safari, Share -> **Add to Home Screen**. It launches full screen with its own icon.
+2. Optional: Settings -> Accessibility -> **Guided Access** keeps her inside the app (triple-click to start/stop).
+
+## Notes
+- Animations turn off automatically if the iPad has Settings > Accessibility > Motion > Reduce Motion switched on.
+- The real TT photo is `public/tt-photo.jpg`; swap it any time.
+
+## Later (doors left open)
+- `GET /api/order/next?pin=...` returns the next school day's order as JSON plus a plain-text sentence: ready for an Alexa skill or an iOS Shortcut ("Hey Siri, what's Maddie having for lunch?").
+- History is stored in `/data/orders.json` (one order per school day; a re-order replaces the earlier one).
+- `kidName` is a setting, so a second kiosk for Millie is mostly a matter of keying menus by kid.
