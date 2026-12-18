@@ -58,7 +58,7 @@ body {
 .round.hide { visibility: hidden; }
 
 /* ---------- screens ---------- */
-.screen { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 0; animation: slideIn .32s cubic-bezier(.2, .9, .3, 1.2); }
+.screen { flex: 1; display: flex; flex-direction: column; justify-content: center; justify-content: safe center; align-items: center; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; padding: 4px 0 8px; animation: slideIn .32s cubic-bezier(.2, .9, .3, 1.2); }
 @keyframes slideIn { from { opacity: 0; transform: translateX(40px); } }
 .screen.back-in { animation-name: slideBack; }
 @keyframes slideBack { from { opacity: 0; transform: translateX(-40px); } }
@@ -463,4 +463,22 @@ body {
 @media (orientation: portrait) {
   .grid.five .art { max-height: 17vh; }
   .grid.five .card:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 14px); }
+}
+
+/* Phones: smaller words and pictures so each screen fits without scrolling where possible. */
+@media (max-width: 600px) {
+  .bar h1 { font-size: clamp(22px, 6.2vw, 30px); }
+  .grid { gap: 12px; }
+  .card { padding: 8px 8px 10px; border-width: 4px; border-radius: 22px; box-shadow: 0 6px 0 var(--ink); }
+  .word { font-size: clamp(19px, 5.4vw, 26px); }
+  .art { max-height: 24vh; }
+  .grid.four .art, .grid.five .art { max-height: 11.5vh; }
+  .grid.four .word, .grid.five .word { font-size: clamp(18px, 5vw, 24px); }
+  .grid.three .art { max-height: 19vh; }
+  .school .card .art { max-height: 28vh; }
+  .yn { width: 118px; height: 118px; }
+  .ticket { padding: 12px 14px 16px; }
+  .ticket .item .art { max-height: 15vh; }
+  .ticket .item .word { font-size: clamp(17px, 4.8vw, 22px); }
+  .big { font-size: 34px; padding: 16px 44px; }
 }

@@ -335,7 +335,8 @@
         if (chosen) return; chosen = true;
         sfx.no(); ttDo('tilt');
         if (togos().length) {
-          // Not the main lunch: offer the On the Go items next.
+          // Not the main lunch: offer the On the Go items next. Her tap cuts off TT's question, like every other tap.
+          stopSpeech();
           pick = {};
           ttSay(line('togoBubble'));
           afterSpeech(() => go('togo'), 500);
