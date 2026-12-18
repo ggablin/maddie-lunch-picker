@@ -529,7 +529,7 @@ body {
   font-family: var(--word); font-weight: 700; font-size: clamp(40px, 6vw, 80px); line-height: 1.15;
   background: #fffefa; border: 3px solid #e5c6a1; border-radius: 26px; padding: 14px 24px; min-height: 1.6em; }
 .slot { display: inline-block; min-width: 2.2em; height: 1.15em; border-bottom: 5px dashed #d9b98f; }
-.slot.filled { min-width: 0; height: auto; border-bottom-color: transparent; animation: pop .35s ease; }
+.slot.filled { display: inline; min-width: 0; height: auto; border-bottom: 0; }
 .slots .dot { margin-left: -10px; }
 .slots.built { border-color: #57b46f; background: #f2fbef; }
 .tiles.words { display: flex; flex-wrap: wrap; justify-content: center; }

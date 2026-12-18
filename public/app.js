@@ -465,35 +465,36 @@
       });
     },
 
+    // TT reads the whole sentence first; two of its trick words are blanks she fills from two tiles.
     sentence(ctx, next) {
       const tpl = rand(TTLINES.SENTENCES);
       const text = TTLINES.sentence(tpl, ctx.cat, ctx.picked.name);
-      // One tile per word, but the food name stays a single tile (with its picture to help).
       const toks = tpl.replace(/\.$/, '').split(' ').map(t => t === '{x}' ? { v: ctx.picked.name, food: ctx.picked } : { v: t.replace('{cat}', ctx.cat) });
       const sayTok = v => trickOf(v) || v;   // "My" is spoken from the "my" clip
-      chFrame('Build a sentence!', line('sentenceQ'), `<div class="sentence">
-          <div class="slots" data-read="${esc(text)}">${toks.map(() => '<span class="slot"></span>').join(' ')}<span class="dot">.</span></div>
-          <div class="tiles words">${shuffle(toks.map((t, i) => ({ ...t, i }))).map((t, k) => `<button class="tile" style="--i:${k}" data-v="${esc(t.v)}">
-            ${t.food ? `<span class="mini">${artFor(t.food)}</span>` : ''}<span>${esc(t.v)}</span></button>`).join('')}</div>
+      // Blank out two trick words (left to right); everything else is already written in.
+      const blanks = shuffle(toks.map((t, i) => (trickOf(t.v) ? i : -1)).filter(i => i >= 0)).slice(0, 2).sort((a, b) => a - b);
+      const lineHTML = toks.map((t, i) => blanks.includes(i)
+        ? `<span class="slot w" data-i="${i}"></span>`
+        : `${t.food ? `<span class="mini">${artFor(t.food)}</span>` : ''}<span class="w">${esc(t.v)}</span>`).join(' ');
+      chFrame('Fill in the words!', [line('sentenceQ'), text], `<div class="sentence">
+          <div class="slots" data-read="${esc(text)}">${lineHTML}<span class="dot">.</span></div>
+          <div class="tiles words">${shuffle(blanks).map((i, k) => `<button class="tile" style="--i:${k}" data-v="${esc(toks[i].v)}">${esc(toks[i].v)}</button>`).join('')}</div>
         </div>`);
-      prefetch([...toks.map(t => sayTok(t.v)), text, line('readIt')]);
+      prefetch([...blanks.map(i => sayTok(toks[i].v)), text, line('readIt')]);
       const slots = [...app.querySelectorAll('.slot')], tiles = [...app.querySelectorAll('.tile')];
       const results = [];
       let pos = 0, misses = 0;
       tiles.forEach(el => el.onclick = () => {
-        if (pos >= toks.length || el.classList.contains('used')) return;
-        const want = toks[pos];
+        if (pos >= blanks.length || el.classList.contains('used')) return;
+        const want = toks[blanks[pos]];
         if (el.dataset.v === want.v) {
           const slot = slots[pos];
-          slot.innerHTML = `<span class="w">${esc(want.v)}</span>`; slot.classList.add('filled');
+          slot.textContent = want.v; slot.classList.add('filled');
           el.classList.add('used'); tiles.forEach(t => t.classList.remove('hint'));
           sfx.tap(); say(sayTok(want.v));
-          const tw = trickOf(want.v);
-          if (tw) results.push({ word: tw, firstTry: misses === 0 });
+          results.push({ word: trickOf(want.v), firstTry: misses === 0 });
           pos++; misses = 0;
-          if (pos === toks.length) {
-            // Unwrap the filled slots so the whole sentence reads along as one line.
-            slots.forEach(sl => sl.replaceWith(...sl.childNodes));
+          if (pos === blanks.length) {
             sfx.yes(); ttDo('jump');
             const r = line('readIt'); ttSay(r);
             say([r, text], { queue: true });
