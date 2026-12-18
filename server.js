@@ -89,7 +89,7 @@ function orderText(kid, order) {
   const when = longDate(order.forDate);
   const lunch = order.buying
     ? `Buying school lunch (${order.schoolLunch})`
-    : `Packing: ${[order.main, order.fruit, order.treat].filter(Boolean).join(', ')}`;
+    : `Packing: ${[order.main, order.fruit, order.treat].filter(Boolean).join(', ') || 'just a snack'}`;
   return `${kid}'s lunch for ${when}: ${lunch}. Snack: ${order.snack || 'none'}.`;
 }
 
@@ -99,6 +99,7 @@ async function notify(subject, text) {
   if (process.env.RESEND_API_KEY && emails.length) {
     try {
       const r = await fetch('https://api.resend.com/emails', {
+        signal: AbortSignal.timeout(10000),
         method: 'POST',
         headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ from: process.env.NOTIFY_FROM || 'Lunch Picker <onboarding@resend.dev>', to: emails, subject, text }),
@@ -113,7 +114,7 @@ async function notify(subject, text) {
     for (const to of phones) {
       try {
         const r = await fetch(`${process.env.TWILIO_BASE_URL || 'https://api.twilio.com'}/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {
-          method: 'POST',
+          method: 'POST', signal: AbortSignal.timeout(10000),
           headers: { Authorization: 'Basic ' + Buffer.from(`${sid}:${tok}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
           body: new URLSearchParams({ To: to, From: from, Body: text }),
         });
@@ -127,7 +128,7 @@ async function notify(subject, text) {
     try {
       const server = process.env.NTFY_SERVER || 'https://ntfy.sh';
       const r = await fetch(`${server}/${encodeURIComponent(process.env.NTFY_TOPIC)}`, {
-        method: 'POST',
+        method: 'POST', signal: AbortSignal.timeout(10000),
         headers: { Title: subject, Tags: 'lunch' },
         body: text,
       });
@@ -205,7 +206,7 @@ async function ttsFile(voice, text) {
     if (!ELEVEN_KEY()) throw new Error('ELEVENLABS_API_KEY is not set');
     const day = todayISO();
     if (genCount.day !== day) genCount = { day, n: 0 };
-    if (++genCount.n > 400) throw new Error('Daily voice generation limit reached');
+    if (genCount.n >= 800) throw new Error('Daily voice generation limit reached');
     const call = model => fetch(`${ELEVEN_BASE}/v1/text-to-speech/${voice}?output_format=mp3_44100_128`, {
       method: 'POST',
       headers: { 'xi-api-key': ELEVEN_KEY(), 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
@@ -223,6 +224,7 @@ async function ttsFile(voice, text) {
     if (!r.ok && r.status === 400 && ELEVEN_MODEL !== 'eleven_multilingual_v2') r = await withElevenSlot(() => call('eleven_multilingual_v2'));
     if (!r.ok) throw new Error(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 200)}`);
     const buf = Buffer.from(await r.arrayBuffer());
+    genCount.n++;   // only successful recordings count toward the daily cap
     fs.writeFileSync(file + '.tmp', buf);
     fs.renameSync(file + '.tmp', file);
     return file;
@@ -289,7 +291,7 @@ async function syncSchoolMenu() {
     }
     const mains = {}, togo = {}, holidays = new Set();
     for (const [date, items] of days) {
-      if (items.some(i => i.is_holiday || (!i.food && /no school|closed|holiday|break/i.test(i.text || '')))) holidays.add(date);
+      if (items.some(i => i.is_holiday || (!i.food && /\bno school\b|\bclosed\b|\bholiday\b|\bbreak\b/i.test(i.text || '')))) holidays.add(date);
       // The first entree after the "Lunch" heading is the day's main meal; "On the Go" items are the daily alternates.
       const lunchAt = items.findIndex(i => i.is_section_title && /lunch/i.test(i.text || ''));
       const main = items.find((i, k) => k > lunchAt && i.food && i.category === 'entree');
@@ -423,7 +425,7 @@ function publicMenu() {
       : null,
     learning: learningPublic(menu),
   };
-  for (const k of LISTS) out[k] = (menu[k] || []).filter(i => i.available !== false).map(({ id, name, art, image }) => ({ id, name, art, image }));
+  for (const k of LISTS) out[k] = (menu[k] || []).filter(i => i.available !== false && i.name && i.name.trim()).map(({ id, name, art, image }) => ({ id, name: name.trim(), art, image }));
   return out;
 }
 function validMenu(m) {
@@ -485,16 +487,21 @@ const server = http.createServer(async (req, res) => {
         treat: body.buying ? null : find('treats', body.treat)?.name || null,
         snack: find('snacks', body.snack)?.name || null,
       };
-      if (!order.buying && !order.main) return send(res, 400, { error: 'Pick a lunch first' });
+      // The kiosk was showing a different day's menu (left open overnight): make it reload.
+      if (body.forDate && body.forDate !== pub.forDate) return send(res, 409, { error: 'The menu changed. Reloading.', forDate: pub.forDate });
+      if (!order.buying && !order.main && !order.fruit && !order.treat && !order.snack) return send(res, 400, { error: 'Pick a lunch first' });
       // One order per school day: a re-order replaces the earlier one.
       const orders = getOrders().filter(o => o.forDate !== order.forDate);
       orders.push(order);
       writeJson(ORDERS_FILE, orders.slice(-500));
       const kid = pub.kidName;
       const text = orderText(kid, order);
-      const results = await notify(`${kid}'s lunch order`, text);
-      console.log('Order', text, JSON.stringify(results));
-      return send(res, 200, { ok: true, order, text, notified: results.some(r => r.ok) });
+      // The order is saved, so answer the kiosk now and send the messages in the background.
+      send(res, 200, { ok: true, order, text });
+      notify(`${kid}'s lunch order`, text)
+        .then(results => console.log('Order', text, JSON.stringify(results)))
+        .catch(e => console.error('Order notify failed:', e.message));
+      return;
     }
 
     // Reading challenge results. Only words on her trick-word list count.
