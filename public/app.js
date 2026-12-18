@@ -441,7 +441,7 @@
             <p>${esc(line('done2'))}</p>
           </div>
           <div class="done-go"><button class="big" id="home">All done</button></div>
-          <figure class="polaroid"><img src="tt-photo.jpg" alt="TT the tiger"><figcaption>TT</figcaption></figure>
+          <img class="maddie" src="maddie.svg" width="260" height="330" alt="Maddie waving and dancing" draggable="false">
           ${ttHTML('dance', esc(line('doneBubble')))}
         </div>`,
       });

@@ -3,7 +3,7 @@
 A kiosk-style lunch ordering app for the family iPad. Zero dependencies: Node 18+ only.
 
 Flow: Welcome -> School lunch (check: buy it / X: On the Go) -> On the Go (pick one: buy it / Pack my lunch) -> [Packed lunch -> Fruit -> Treat] -> Snack -> "Here's your order!" -> Send it -> confetti.
-TT, her stuffed tiger, rides along as an animated mascot: waves hello, gulps down each food she picks (it flies into him), cheers in a squeaky voice, tilts his head when she says no to school lunch, reminds her if she wanders off, giggles when she taps him, and dances next to a photo of the real TT when the order is placed. A paw-print trail at the top shows how many steps are left. Works in portrait and landscape.
+TT, her stuffed tiger, rides along as an animated mascot: waves hello, gulps down each food she picks (it flies into him), cheers in a squeaky voice, tilts his head when she says no to school lunch, reminds her if she wanders off, giggles when she taps him, and dances alongside an animated Maddie when the order is placed. A paw-print trail at the top shows how many steps are left. Works in portrait and landscape.
 
 When she sends it, both parents get: `Maddie's lunch for Friday, Dec 18: Buying school lunch (Tacos). Snack: Funyuns.`
 
@@ -60,7 +60,7 @@ Oakview's menu comes from the district's Nutrislice site. Its public JSON feed, 
 
 ## Notes
 - Animations turn off automatically if the iPad has Settings > Accessibility > Motion > Reduce Motion switched on.
-- The real TT photo is `public/tt-photo.jpg`; swap it any time.
+- The celebration screen pairs TT with `public/maddie.svg`. The illustration includes its own animation and reduced-motion styles.
 
 ## Later (doors left open)
 - `GET /api/order/next?pin=...` returns the next school day's order as JSON plus a plain-text sentence: ready for an Alexa skill or an iOS Shortcut ("Hey Siri, what's Maddie having for lunch?").
