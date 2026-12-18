@@ -168,7 +168,7 @@
     t.classList.remove(move); void t.offsetWidth; t.classList.add(move);
     later(() => t.classList.remove(move), 1200);
   }
-  function ttSay(line, { speak = false, ms = 2600 } = {}) {
+  function ttSay(line, { speak = false, ms = Math.max(2600, line.length * 75) } = {}) {   // longer lines stay up longer
     const t = ttEl(); if (!t) return;
     const b = t.querySelector('.bubble');
     b.dataset.read = line; b.innerHTML = wordsHTML(line); b.hidden = false;

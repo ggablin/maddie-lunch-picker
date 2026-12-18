@@ -583,3 +583,6 @@ body {
   .wb { font-size: clamp(26px, 8vw, 36px); }
   .pill { font-size: 20px; }
 }
+
+/* TT's longer lines wrap instead of running off the side of the screen. */
+.bubble { white-space: normal; width: max-content; max-width: min(76vw, 520px); text-align: center; line-height: 1.2; pointer-events: none; }
