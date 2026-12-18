@@ -59,7 +59,9 @@
     const mode = menu.wiseguy ? 'wiseguy' : 'normal';
     const key = mode + '|' + text;
     if (!clips.has(key)) {
-      const p = fetch(`api/tts?mode=${mode}&v=${encodeURIComponent(menu.voice)}&text=${encodeURIComponent(text)}`)
+      // Respelled words get the respelling in the URL too, so a changed pronunciation isn't stuck in the browser cache.
+      const said = TTLINES.spoken(text, mode);
+      const p = fetch(`api/tts?mode=${mode}&v=${encodeURIComponent(menu.voice)}&text=${encodeURIComponent(text)}${said !== text ? '&say=' + encodeURIComponent(said) : ''}`)
         .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
         .then(b => ensureCtx().decodeAudioData(b));
       p.catch(() => clips.delete(key));   // let a failed clip be retried later
