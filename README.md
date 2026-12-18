@@ -41,6 +41,19 @@ Oakview's menu comes from the district's Nutrislice site. Its public JSON feed, 
 - Days a parent edits by hand in admin are marked manual and never overwritten.
 - Admin > School lunch has the menu link (paste a different Nutrislice page to switch schools) and a Sync now button.
 
+## Reading challenges
+
+Maddie gets a short reading game before the menu starts and after each part of it (school lunch, lunch, fruit, treat, snack):
+
+- **Today's word / Find the word:** TT says one of her kindergarten trick words and she finds it among 3-4 word tiles.
+- **Match them up:** tap a word, then its picture, for the foods in that section.
+- **Which one says it?:** TT says a food and she finds its name with no pictures.
+- **Build a sentence:** she taps tiles in order to make "My snack is Funyuns." or "I have Funyuns for my snack." and TT reads it back.
+
+Wrong taps wiggle; after two misses the answer glows, so she always finishes. Whenever TT talks, the matching words on screen light up one by one (read-along). A trick word earns a star each night she reads it right on the first try, up to 3; her stars are in **My words** on the welcome screen. Progress is saved in `learning.json` on the volume.
+
+In admin (**Reading**): turn challenges to every section, start and end only, or off; paste her class's trick-word list; see each word's stars and today's word.
+
 ## TT's pronunciation
 `public/lines.js` has a `PRONOUNCE` table per mode. The screen keeps the normal spelling; only the text sent to ElevenLabs is respelled (for example "Fuhgeddaboudit" is sent as "forget about it"). Changing a respelling re-records just the affected lines.
 

@@ -20,6 +20,8 @@
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     button.ghost { border-color: transparent; background: transparent; color: var(--muted); }
     button:disabled { opacity: .5; }
+    textarea { font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; width: 100%; min-height: 90px; color: var(--ink); }
+    .stars { color: #e0a20f; letter-spacing: 2px; white-space: nowrap; }
     input[type=text], input[type=password], select { font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; background: #fff; min-height: 42px; width: 100%; color: var(--ink); }
     .row { display: grid; grid-template-columns: 64px 1fr 150px auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
     .row:first-of-type { border-top: 0; }
@@ -94,6 +96,22 @@
           <label class="chk"><span class="switch"><input type="checkbox" id="readAloud"><span></span></span> Read words aloud</label>
           <label class="chk"><span class="switch"><input type="checkbox" id="sounds"><span></span></span> Tap sounds</label>
         </div>
+      </section>
+      <section>
+        <h2>Reading</h2>
+        <div class="settings">
+          <label>Reading challenges <select id="challenges">
+            <option value="all">After every part of the menu</option>
+            <option value="ends">Just at the start and the end</option>
+            <option value="off">Off</option>
+          </select></label>
+        </div>
+        <p class="hint" id="wod"></p>
+        <label>Trick words (from her class list; separate with spaces or commas)
+          <textarea id="trickWords" spellcheck="false" autocapitalize="off"></textarea></label>
+        <button id="trick-reset" class="ghost">Use the kindergarten list</button>
+        <p class="hint">A word earns a star each night she reads it right on the first try, up to 3 stars.</p>
+        <table><thead><tr><th>Word</th><th>Stars</th><th>Right first try</th><th>Last seen</th></tr></thead><tbody id="progress"></tbody></table>
       </section>
       <section>
         <h2>TT's voice</h2>
