@@ -1,7 +1,91 @@
 // Kiosk flow: welcome -> school lunch? -> (main -> fruit -> treat) -> snack -> summary -> done.
-// TT (Maddie's stuffed tiger) cheers her on along the way.
+// GitHub Pages demo: fixed sample menu, no server, no order transmission.
+// TT cheers her on along the way.
 (function () {
   const app = document.getElementById('app');
+  const demoMenu = {
+  "kidName": "Maddie",
+  "readAloud": true,
+  "sounds": true,
+  "schoolLunch": {
+    "name": "Tacos",
+    "art": "tacos"
+  },
+  "mains": [
+    {
+      "id": "pbj",
+      "name": "PB&J",
+      "art": "pbj"
+    },
+    {
+      "id": "turkey",
+      "name": "Turkey Sandwich",
+      "art": "turkey"
+    },
+    {
+      "id": "mac",
+      "name": "Mac & Cheese",
+      "art": "mac"
+    },
+    {
+      "id": "pasta",
+      "name": "Pasta",
+      "art": "pasta"
+    }
+  ],
+  "fruits": [
+    {
+      "id": "apple",
+      "name": "Apple Slices",
+      "art": "apple"
+    },
+    {
+      "id": "grapes",
+      "name": "Grapes",
+      "art": "grapes"
+    },
+    {
+      "id": "strawberries",
+      "name": "Strawberries",
+      "art": "strawberries"
+    }
+  ],
+  "treats": [
+    {
+      "id": "candy",
+      "name": "Candy",
+      "art": "candy"
+    },
+    {
+      "id": "cookies",
+      "name": "Cookies",
+      "art": "cookies"
+    }
+  ],
+  "snacks": [
+    {
+      "id": "funyuns",
+      "name": "Funyuns",
+      "art": "funyuns"
+    },
+    {
+      "id": "pretzels",
+      "name": "Pretzels",
+      "art": "pretzels"
+    },
+    {
+      "id": "sunchips",
+      "name": "Sun Chips",
+      "art": "sunchips"
+    },
+    {
+      "id": "goldfish",
+      "name": "Goldfish",
+      "art": "goldfish"
+    }
+  ],
+  "forLabel": "tomorrow"
+};
   let menu = null;
   let pick = {};          // { buying, main, fruit, treat, snack } holding item objects
   let stack = [];         // screen history for the back button
@@ -150,7 +234,7 @@
     if (c) c.onclick = () => { sfx.roar(); ttDo('jump'); ttSay(rand(GIGGLE), { speak: true }); };
     say(speak);
     // If she gets distracted, TT gently reminds her what to do.
-    if (speak && back) later(() => { ttDo('wave'); ttSay(current === 'summary' ? 'Tap Send it!' : 'Pick one!'); say(speak); }, 18000);
+    if (speak && back) later(() => { ttDo('wave'); ttSay(current === 'summary' ? 'Tap Finish demo!' : 'Pick one!'); say(speak); }, 18000);
   }
 
   function go(name, dir) {
@@ -207,7 +291,7 @@
         title: '', back: false, corner: false, hear: false,
         speak: `Hi ${menu.kidName}! It's me, TT! Let's pick your lunch for ${when}!`,
         body: `<div class="welcome">
-            <div class="sign" id="sign"><h2>Hi ${esc(menu.kidName)}!</h2><p>Let's pick your lunch for ${esc(when)}!</p></div>
+            <div class="sign" id="sign"><h2>Hi ${esc(menu.kidName)}!</h2><p>Let's pick your lunch for ${esc(when)}!</p><p class="demo-note">Interactive demo · no real orders sent</p></div>
             ${ttHTML('tt-hero wave', "Hi! I'm TT!")}
             <div class="parade">${parade}</div>
             <div class="go"><button class="big pulse" id="start">Let's go!</button></div>
@@ -218,11 +302,7 @@
         go(menu.schoolLunch ? 'school' : (menu.mains.length ? 'main' : 'snack'));
       };
       ttEl().onclick = () => { sfx.roar(); ttDo('jump'); ttSay(rand(GIGGLE), { speak: true }); };
-      // Parent door: press and hold the sign for 2 seconds to open the menu editor.
-      const sign = document.getElementById('sign');
-      let hold;
-      sign.addEventListener('pointerdown', () => { hold = setTimeout(() => location.href = '/admin', 2000); });
-      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => sign.addEventListener(ev, () => clearTimeout(hold)));
+
     },
 
     school(dir) {
@@ -285,12 +365,12 @@
       const spoken = rows.map(r => r.item.name).join(', ');
       frame({
         title: "Here's your order!", dir,
-        speak: `Here's your order! ${spoken}. Tap send it!`,
+        speak: `Here's your order! ${spoken}. Tap finish demo!`,
         body: `<div class="ticket"><div class="ticket-row">${rows.map((r, i) => `
             <div class="item" style="animation: cardIn .5s ${i * 120}ms backwards cubic-bezier(.3,1.4,.5,1)"><div class="tag">${r.tag}</div><div class="art">${artFor(r.item)}</div><div class="word">${esc(r.item.name)}</div></div>`).join('')}
           </div></div>
           <div class="actions">
-            <button class="big pulse" id="send">Send it!</button>
+            <button class="big pulse" id="send">Finish demo!</button>
             <div class="error" id="err" hidden></div>
             <button class="link" id="over">Start over</button>
           </div>`,
@@ -298,27 +378,10 @@
       later(() => { ttDo('wave'); ttSay('Yummy!'); }, 700);
       document.getElementById('over').onclick = () => { sfx.back(); SCREENS.welcome(); };
       const btn = document.getElementById('send');
-      btn.onclick = async () => {
-        btn.disabled = true; btn.classList.remove('pulse'); btn.textContent = 'Sending...';
+      btn.onclick = () => {
+        btn.disabled = true;
         sfx.tap();
-        try {
-          const r = await fetch('/api/order', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              buying: !!pick.buying,
-              main: pick.main && pick.main.id, fruit: pick.fruit && pick.fruit.id,
-              treat: pick.treat && pick.treat.id, snack: pick.snack && pick.snack.id,
-            }),
-          });
-          if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
-          go('done');
-        } catch (e) {
-          btn.disabled = false; btn.textContent = 'Try again'; btn.classList.add('pulse');
-          const err = document.getElementById('err');
-          err.hidden = false; err.textContent = 'Uh oh, it didn\'t send. Ask Mom or Dad for help!';
-          ttDo('tilt');
-          say('Uh oh, it didn\'t send. Ask Mom or Dad for help!');
-        }
+        go('done');
       };
     },
 
@@ -326,15 +389,15 @@
       stack = []; current = 'done';
       frame({
         title: '', back: false, corner: false, hear: false,
-        speak: `Order placed! Great job, ${menu.kidName}! TT is telling Mom and Dad!`,
+        speak: `Demo complete! Great job, ${menu.kidName}! No real order was sent.`,
         body: `<div class="done">
           <div class="done-text">
-            <div class="stamp">ORDER PLACED</div>
+            <div class="stamp">DEMO COMPLETE</div>
             <h2>Great job, ${esc(menu.kidName)}!</h2>
-            <p>TT is telling Mom and Dad!</p>
+            <p>No real order was sent.</p>
           </div>
           <div class="done-go"><button class="big" id="home">All done</button></div>
-          <figure class="polaroid"><img src="/tt-photo.jpg" alt="TT the tiger"><figcaption>TT</figcaption></figure>
+          <figure class="polaroid"><img src="tt-photo.jpg" alt="TT the tiger"><figcaption>TT</figcaption></figure>
           ${ttHTML('dance', 'Roar-some!')}
         </div>`,
       });
@@ -371,15 +434,9 @@
   }
 
   // ---------- boot ----------
-  // Reload the menu each time we return to the welcome screen so admin edits show up.
-  async function start() {
-    try {
-      menu = await (await fetch('/api/menu', { cache: 'no-store' })).json();
-      SCREENS.welcome();
-    } catch (e) {
-      app.innerHTML = `<section class="screen"><p class="error">Can't reach the lunch counter. Check the Wi-Fi!</p>
-        <button class="big" onclick="location.reload()">Try again</button></section>`;
-    }
+  function start() {
+    menu = JSON.parse(JSON.stringify(demoMenu));
+    SCREENS.welcome();
   }
   start();
 })();

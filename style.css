@@ -453,3 +453,6 @@ body {
   .tt-corner { width: 100px; }
   #app.with-tt { padding-bottom: 83px; }
 }
+
+/* Public preview notice */
+.sign .demo-note { font-family: var(--word); font-weight: 700; font-size: clamp(13px, 1.65vw, 18px); margin-top: 12px; color: #5b3520; }
