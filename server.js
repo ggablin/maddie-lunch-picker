@@ -105,6 +105,22 @@ async function notify(subject, text) {
       results.push({ channel: 'email', ok: r.ok, status: r.status, detail: r.ok ? undefined : (await r.text()).slice(0, 300) });
     } catch (e) { results.push({ channel: 'email', ok: false, detail: e.message }); }
   }
+  // Text messages through Twilio. NOTIFY_PHONES is a comma list like +18565551234,+18565555678.
+  const phones = (process.env.NOTIFY_PHONES || '').split(',').map(s => s.trim()).filter(Boolean);
+  const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: tok, TWILIO_FROM: from } = process.env;
+  if (sid && tok && from && phones.length) {
+    for (const to of phones) {
+      try {
+        const r = await fetch(`${process.env.TWILIO_BASE_URL || 'https://api.twilio.com'}/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {
+          method: 'POST',
+          headers: { Authorization: 'Basic ' + Buffer.from(`${sid}:${tok}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ To: to, From: from, Body: text }),
+        });
+        // Only the last 4 digits go in results, which end up in the logs.
+        results.push({ channel: `text …${to.slice(-4)}`, ok: r.ok, status: r.status, detail: r.ok ? undefined : (await r.text()).slice(0, 300) });
+      } catch (e) { results.push({ channel: `text …${to.slice(-4)}`, ok: false, detail: e.message }); }
+    }
+  }
   if (process.env.NTFY_TOPIC) {
     // ntfy.sh: free push notifications to the ntfy phone app. Pick a long random topic name.
     try {
@@ -117,7 +133,7 @@ async function notify(subject, text) {
       results.push({ channel: 'push', ok: r.ok, status: r.status });
     } catch (e) { results.push({ channel: 'push', ok: false, detail: e.message }); }
   }
-  if (!results.length) results.push({ channel: 'none', ok: false, detail: 'No notification channel configured (set RESEND_API_KEY + NOTIFY_EMAILS, or NTFY_TOPIC)' });
+  if (!results.length) results.push({ channel: 'none', ok: false, detail: 'No notification channel configured (set TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_FROM + NOTIFY_PHONES for texts, RESEND_API_KEY + NOTIFY_EMAILS for email, or NTFY_TOPIC)' });
   return results;
 }
 

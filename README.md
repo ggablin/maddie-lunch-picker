@@ -50,6 +50,7 @@ Oakview's menu comes from the district's Nutrislice site. Its public JSON feed, 
 3. Set variables:
    - `ADMIN_PIN` (required on Railway; admin stays locked without it)
    - `ELEVENLABS_API_KEY` (TT's voice)
+   - Text messages via Twilio: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM=+1...` (your Twilio number), `NOTIFY_PHONES=+1...,+1...`. US numbers must be registered for texting (toll-free verification) before Twilio will deliver.
    - Email via Resend: `RESEND_API_KEY`, `NOTIFY_EMAILS=you@x.com,wife@y.com`, `NOTIFY_FROM="Lunch Counter <lunch@your-verified-domain>"`
    - and/or phone push via ntfy (free, no account): `NTFY_TOPIC=<long random string>`, then subscribe to that topic in the ntfy app on both phones.
 4. Generate a domain, open `/admin`, tap **Send test message**.
