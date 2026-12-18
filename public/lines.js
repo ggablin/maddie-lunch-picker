@@ -37,7 +37,7 @@
       findWord: ['Can you find this word?', 'Find this word!', 'Where is this word?'],
       findFood: 'Which one says',
       matchQ: 'Match each word to its picture!',
-      sentenceQ: 'Build the sentence! Tap the words in order.',
+      sentenceQ: 'Two words are missing! Listen, then tap the words in order.',
       readIt: "Let's read it together!",
       right: ['You got it!', 'Great reading!', 'Yes! You read it!', 'Super reader!', 'Roar-some reading!'],
       tryAgain: ['Oops! Try again.', 'Almost! Try another one.', 'Not that one. Try again!'],
@@ -93,7 +93,7 @@
       findWord: ['Find me this word.', 'Point to this word. Go ahead.', "Where's this word hidin'?"],
       findFood: 'Which one says',
       matchQ: ['Match the words to the pictures. Like a detective.', "Every word goes with a picture. Match 'em up."],
-      sentenceQ: ['Put the words in order, kid. Make a sentence.', "Line 'em up. Make a sentence."],
+      sentenceQ: ["Somebody took two words. Listen up, then put 'em back.", "Two words went missin'. Fill 'em in, kid."],
       readIt: ['Now read it with me.', "Let's hear it. Read it with me."],
       right: ['Atta girl! You can read!', "Now that's reading!", 'You read that like a pro.', 'Smart cookie!', "Ayyy! That's the one!"],
       tryAgain: ['Eh, not that one. Try again.', "Nah, that ain't it. Try again.", 'Close, but no gabagool. Try again.'],
@@ -114,7 +114,8 @@
     ],
   };
   // Single trick words said the way kindergarten teaches them ("a" is the "uh" sound).
-  const WORD_SAY = { a: 'uh' };
+  // A lone "I" gets read as the Roman numeral ("one"), so it is sent as "eye".
+  const WORD_SAY = { a: 'uh', I: 'eye' };
   function spoken(text, mode) {
     if (WORD_SAY[text]) return WORD_SAY[text];
     let out = text;
