@@ -5,6 +5,16 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+// Load .env for local runs (Railway sets real variables). Strips Windows \r line endings.
+try {
+  for (const line of fs.readFileSync(path.join(__dirname, '.env'), 'utf8').split(/\r?\n/)) {
+    const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
+    if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+} catch { /* no .env file */ }
+
+const { fixedPhrases } = require('./public/lines.js');
+
 const PORT = Number(process.env.PORT) || 3000;
 // On Railway, mount a volume at /data so menu edits, photos and order history survive deploys.
 const DATA_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : path.join(__dirname, 'data'));
@@ -111,6 +121,94 @@ async function notify(subject, text) {
   return results;
 }
 
+// ---------- TT's voice (ElevenLabs) ----------
+// Each phrase is generated once, saved under DATA_DIR/tts, and served from disk after that.
+const TTS_DIR = path.join(DATA_DIR, 'tts');
+fs.mkdirSync(TTS_DIR, { recursive: true });
+const ELEVEN_KEY = () => process.env.ELEVENLABS_API_KEY || '';
+const ELEVEN_MODEL = process.env.ELEVENLABS_MODEL || 'eleven_v4';
+const ELEVEN_BASE = process.env.ELEVENLABS_BASE_URL || 'https://api.elevenlabs.io';   // override only for local testing
+const VOICES = {
+  normal: [
+    { id: 'XjGYkUkzth8BPs29fmcV', name: 'Teddy Twinkle (cute cartoon boy)' },
+    { id: 'yDJNUgk9tZXFACeZjI8W', name: 'Kubie (quirky kid character)' },
+    { id: 'loY1uopAz31XyhAEhNSa', name: 'VALF (young playful boy)' },
+  ],
+  wiseguy: [
+    { id: 'cpCVbs5Y9KWoD7oczpKj', name: 'Bronx Guy' },
+    { id: 'QzTKubutNn9TjrB7Xb2Q', name: 'Jerry B. (New York mobster)' },
+    { id: 'HL5gV63zyFQqj0CXhajI', name: 'Jacob L. (gritty crime boss)' },
+    { id: 'OTMqA7lryJHXgAnPIQYt', name: 'Crazy Eddie (cartoon gangster)' },
+    { id: 's2wvuS7SwITYg8dqsJdn', name: 'Old Italian Man' },
+  ],
+};
+const voiceFor = (menu, mode) => mode === 'wiseguy'
+  ? (menu.wiseguyVoice || VOICES.wiseguy[0].id)
+  : (menu.ttVoice || VOICES.normal[0].id);
+
+// The only text TT will ever send to ElevenLabs: his fixed lines plus the words on the menu.
+function allowedPhrases(menu) {
+  const kid = menu.kidName || 'Maddie';
+  const set = new Set([...fixedPhrases('normal', kid), ...fixedPhrases('wiseguy', kid), 'No thanks']);
+  for (const k of ['mains', 'fruits', 'treats', 'snacks']) for (const i of menu[k] || []) if (i.name) set.add(i.name.trim());
+  for (const e of Object.values(menu.schoolLunch || {})) if (e && e.name) set.add(e.name.trim());
+  return set;
+}
+
+const ttsKey = (voice, text) => crypto.createHash('sha1').update(`${voice}|${ELEVEN_MODEL}|${text}`).digest('hex');
+const inflight = new Map();
+let genCount = { day: '', n: 0 };   // cap new generations per day so a bug can't burn the credit balance
+
+async function ttsFile(voice, text) {
+  const file = path.join(TTS_DIR, ttsKey(voice, text) + '.mp3');
+  if (fs.existsSync(file)) return file;
+  if (inflight.has(file)) return inflight.get(file);
+  const job = (async () => {
+    if (!ELEVEN_KEY()) throw new Error('ELEVENLABS_API_KEY is not set');
+    const day = todayISO();
+    if (genCount.day !== day) genCount = { day, n: 0 };
+    if (++genCount.n > 400) throw new Error('Daily voice generation limit reached');
+    const call = model => fetch(`${ELEVEN_BASE}/v1/text-to-speech/${voice}?output_format=mp3_44100_128`, {
+      method: 'POST',
+      headers: { 'xi-api-key': ELEVEN_KEY(), 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+      body: JSON.stringify({ text, model_id: model }),
+    });
+    let r = await call(ELEVEN_MODEL);
+    // If the configured model isn't available on this account, fall back to a long-standing one.
+    if (!r.ok && r.status === 400 && ELEVEN_MODEL !== 'eleven_multilingual_v2') r = await call('eleven_multilingual_v2');
+    if (!r.ok) throw new Error(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    const buf = Buffer.from(await r.arrayBuffer());
+    fs.writeFileSync(file + '.tmp', buf);
+    fs.renameSync(file + '.tmp', file);
+    return file;
+  })();
+  inflight.set(file, job);
+  try { return await job; } finally { inflight.delete(file); }
+}
+
+// Pre-generate every phrase the kiosk might need, so Maddie never waits on a first-time clip.
+let warming = null;
+function warmVoices() {
+  if (warming || !ELEVEN_KEY()) return warming;
+  warming = (async () => {
+    const menu = getMenu(), kid = menu.kidName || 'Maddie';
+    const menuWords = new Set(['No thanks']);
+    for (const k of ['mains', 'fruits', 'treats', 'snacks']) for (const i of menu[k] || []) if (i.name) menuWords.add(i.name.trim());
+    for (const e of Object.values(menu.schoolLunch || {})) if (e && e.name) menuWords.add(e.name.trim());
+    // Only the active mode is warmed; the other mode fills in on demand if it is switched on.
+    const mode = menu.wiseguy ? 'wiseguy' : 'normal', voice = voiceFor(menu, mode);
+    const jobs = [...new Set([...fixedPhrases(mode, kid), ...menuWords])].map(t => [voice, t]);
+    let made = 0, failed = 0, lastError = null;
+    for (const [voice, text] of jobs) {
+      const existed = fs.existsSync(path.join(TTS_DIR, ttsKey(voice, text) + '.mp3'));
+      try { await ttsFile(voice, text); if (!existed) made++; } catch (e) { failed++; lastError = e.message; }
+    }
+    console.log(`Voice warm-up: ${jobs.length} phrases, ${made} new, ${failed} failed${lastError ? ' (' + lastError + ')' : ''}`);
+    return { total: jobs.length, made, failed, lastError };
+  })().finally(() => { setTimeout(() => { warming = null; }, 0); });
+  return warming;
+}
+
 // ---------- http helpers ----------
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -167,6 +265,9 @@ function publicMenu() {
     kidName: menu.kidName || 'Maddie',
     readAloud: menu.readAloud !== false,
     sounds: menu.sounds !== false,
+    wiseguy: !!menu.wiseguy,
+    tts: !!ELEVEN_KEY(),
+    voice: voiceFor(menu, menu.wiseguy ? 'wiseguy' : 'normal'),
     forDate: date,
     forLabel: dayLabel(date, isTomorrow),
     schoolLunch: entry && entry.name && !entry.noSchool ? { name: entry.name, art: entry.art || 'tray', image: entry.image || null } : null,
@@ -193,6 +294,23 @@ const server = http.createServer(async (req, res) => {
     if (p === '/healthz') return send(res, 200, 'ok');
 
     if (p === '/api/menu' && req.method === 'GET') return send(res, 200, publicMenu());
+
+    // TT speaking a phrase. Only allowlisted text is ever sent to ElevenLabs.
+    if (p === '/api/tts' && req.method === 'GET') {
+      const menu = getMenu();
+      const text = (url.searchParams.get('text') || '').trim();
+      const mode = url.searchParams.get('mode') === 'wiseguy' ? 'wiseguy' : 'normal';
+      if (!allowedPhrases(menu).has(text)) return send(res, 400, { error: 'Not a TT phrase' });
+      try {
+        const file = await ttsFile(voiceFor(menu, mode), text);
+        // The URL carries the voice id, so a long browser cache is safe.
+        res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=31536000, immutable' });
+        return fs.createReadStream(file).pipe(res);
+      } catch (e) {
+        console.warn('TTS failed:', e.message);
+        return send(res, 503, { error: e.message });
+      }
+    }
 
     if (p === '/api/order' && req.method === 'POST') {
       if (rateLimited()) return send(res, 429, { error: 'Too many orders, try again later' });
@@ -234,13 +352,18 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin/')) {
       if (!ADMIN_PIN) return send(res, 503, { error: 'Set the ADMIN_PIN variable to use admin' });
       if (!isAdmin(req)) return send(res, 401, { error: 'Wrong PIN' });
-      if (p === '/api/admin/menu' && req.method === 'GET') return send(res, 200, { menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date, today: todayISO() });
+      if (p === '/api/admin/menu' && req.method === 'GET') return send(res, 200, { menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date, today: todayISO(), voices: VOICES, tts: !!ELEVEN_KEY() });
       if (p === '/api/admin/menu' && req.method === 'PUT') {
         const m = await readBody(req);
         const err = validMenu(m);
         if (err) return send(res, 400, { error: err });
         writeJson(MENU_FILE, m);
+        warmVoices();   // record any new menu words in TT's voice in the background
         return send(res, 200, { ok: true });
+      }
+      if (p === '/api/admin/voice-warm' && req.method === 'POST') {
+        if (!ELEVEN_KEY()) return send(res, 400, { error: 'Set ELEVENLABS_API_KEY first' });
+        return send(res, 200, await warmVoices());
       }
       if (p === '/api/admin/orders' && req.method === 'GET') return send(res, 200, getOrders().slice().reverse());
       if (p === '/api/admin/upload' && req.method === 'POST') {
@@ -271,4 +394,5 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`Lunch picker on http://localhost:${PORT}  (data: ${DATA_DIR})`);
   if (!ADMIN_PIN) console.warn('ADMIN_PIN is not set: admin page is locked.');
+  if (ELEVEN_KEY()) warmVoices(); else console.warn('ELEVENLABS_API_KEY is not set: TT uses the device voice.');
 });

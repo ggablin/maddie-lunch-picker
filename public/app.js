@@ -39,26 +39,90 @@
     win: () => tone([523, 659, 784, 1047, 784, 1047], 0.1, 'triangle'),
   };
 
-  let voice = null;
+  // ---------- TT's voice ----------
+  // TT does all the talking, in his ElevenLabs voice (regular or wiseguy). Each phrase is one clip
+  // from /api/tts; clips play one after another through Web Audio, which iPads allow once she taps.
+  // If a clip can't be fetched, that phrase falls back to the device voice so she is never stuck.
+  const L = () => TTLINES.LINES[menu && menu.wiseguy ? 'wiseguy' : 'normal'];
+  const line = key => TTLINES.fill(L()[key], { kid: menu.kidName, when: menu.forLabel });
+  const ensureCtx = () => {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    return audio;
+  };
+  document.addEventListener('pointerdown', () => { try { ensureCtx(); } catch (e) {} }, { capture: true });
+
+  const clips = new Map();
+  function clip(text) {
+    const mode = menu.wiseguy ? 'wiseguy' : 'normal';
+    const key = mode + '|' + text;
+    if (!clips.has(key)) {
+      const p = fetch(`/api/tts?mode=${mode}&v=${encodeURIComponent(menu.voice)}&text=${encodeURIComponent(text)}`)
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then(b => ensureCtx().decodeAudioData(b));
+      p.catch(() => clips.delete(key));   // let a failed clip be retried later
+      clips.set(key, p);
+    }
+    return clips.get(key);
+  }
+  const prefetch = texts => { if (menu && menu.tts && menu.readAloud) texts.forEach(t => clip(t).catch(() => {})); };
+
+  let deviceVoice = null;
   function pickVoice() {
     const vs = speechSynthesis.getVoices().filter(v => /^en(-|_)US/i.test(v.lang));
-    voice = vs.find(v => /Samantha|Ava|Allison|Susan|Google US/i.test(v.name)) || vs[0] || null;
+    deviceVoice = vs.find(v => /Samantha|Ava|Allison|Susan|Google US/i.test(v.name)) || vs[0] || null;
   }
   if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-  // Reading the words out loud pairs the picture, the printed word and the sound: good for a new reader.
-  // TT talks in a higher, quicker voice so she can tell who is speaking. queue=true waits its turn.
-  function say(text, { tt = false, queue = false } = {}) {
-    if (!menu || !menu.readAloud || !('speechSynthesis' in window)) return;
-    if (!queue) speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/&/g, ' and '));
-    if (voice) u.voice = voice;
-    u.rate = tt ? 1.05 : 0.92; u.pitch = tt ? 1.7 : 1.1;
-    speechSynthesis.speak(u);
+  function deviceSay(text) {
+    return new Promise(done => {
+      if (!('speechSynthesis' in window)) return done();
+      const u = new SpeechSynthesisUtterance(text.replace(/&/g, ' and '));
+      if (deviceVoice) u.voice = deviceVoice;
+      u.rate = 0.95; u.pitch = 1.1;
+      u.onend = u.onerror = done;
+      speechSynthesis.speak(u);
+      setTimeout(done, 6000);
+    });
+  }
+
+  let queue = [], playing = false, token = 0, source = null;
+  function stopSpeech() {
+    token++; queue = [];
+    try { source && source.stop(); } catch (e) {}
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+  }
+  // say('text') or say(['phrase', 'phrase']). queue:true waits for what is already playing.
+  function say(parts, { queue: wait = false } = {}) {
+    if (!menu || !menu.readAloud) return;
+    if (!wait) stopSpeech();
+    queue.push(...[].concat(parts).filter(Boolean));
+    pump();
+  }
+  async function pump() {
+    if (playing) return;
+    playing = true;
+    const mine = token;
+    while (queue.length && mine === token) {
+      const text = queue.shift();
+      try {
+        if (!menu.tts) throw new Error('no tts');
+        const buf = await Promise.race([clip(text), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 6000))]);
+        if (mine !== token) break;
+        await new Promise(done => {
+          const ctx = ensureCtx();
+          source = ctx.createBufferSource();
+          source.buffer = buf; source.connect(ctx.destination);
+          source.onended = done; source.start();
+        });
+      } catch (e) {
+        if (mine === token) await deviceSay(text);
+      }
+    }
+    playing = false;
+    if (queue.length) pump();
   }
 
   // ---------- TT ----------
-  const YUM = ['Yum!', 'Great pick!', 'Ooh, tasty!', 'Roar-some!', 'Good choice!', 'My favorite!'];
-  const GIGGLE = ['Hee hee! That tickles!', 'Roar!', 'I love lunch!', 'Rawr! I\'m a tiger!', 'High five!'];
   const ttHTML = (cls, line) => `<div class="tt ${cls}">${line ? `<div class="bubble">${line}</div>` : '<div class="bubble" hidden></div>'}${TT}</div>`;
   const ttEl = () => app.querySelector('.tt');
   function ttDo(move) {
@@ -72,7 +136,7 @@
     b.textContent = line; b.hidden = false;
     b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
     clearTimeout(b._h); b._h = setTimeout(() => { b.hidden = true; }, ms);
-    if (speak) say(line, { tt: true, queue: true });
+    if (speak) say(line, { queue: true });
   }
 
   // The picked food shrinks and flies into TT, who gulps it down.
@@ -147,10 +211,10 @@
     document.getElementById('back').onclick = goBack;
     document.getElementById('hear').onclick = () => { sfx.tap(); say(speak); ttDo('wave'); };
     const c = app.querySelector('.tt-corner');
-    if (c) c.onclick = () => { sfx.roar(); ttDo('jump'); ttSay(rand(GIGGLE), { speak: true }); };
+    if (c) c.onclick = () => { sfx.roar(); ttDo('jump'); ttSay(rand(L().giggle), { speak: true }); };
     say(speak);
     // If she gets distracted, TT gently reminds her what to do.
-    if (speak && back) later(() => { ttDo('wave'); ttSay(current === 'summary' ? 'Tap Send it!' : 'Pick one!'); say(speak); }, 18000);
+    if (speak && back) later(() => { ttDo('wave'); const nudge = line(current === 'summary' ? 'sendNudge' : 'pickOne'); ttSay(nudge); say([nudge, ...[].concat(speak)]); }, 18000);
   }
 
   function go(name, dir) {
@@ -170,6 +234,7 @@
   function chooser({ key, items, title, speak, next, extra, dir }) {
     const list = extra ? items.concat([extra]) : items;
     frame({ title, speak, dir, body: `<div class="grid ${cols(list.length)}">${list.map(card).join('')}</div>` });
+    prefetch(list.map(i => i.name));
     let chosen = false;
     app.querySelectorAll('.card').forEach(el => el.onclick = () => {
       if (chosen) return; chosen = true;   // ignore a second excited tap
@@ -179,11 +244,11 @@
       sfx.tap();
       say(item.name);
       pick[key] = item.none ? null : item;
-      if (item.none) { ttDo('nod'); ttSay('Okay!'); }
+      if (item.none) { ttDo('nod'); ttSay(line('noThanks'), { speak: true }); }
       else {
         flyToTT(el.querySelector('.art'));
-        const line = rand(YUM);
-        later(() => ttSay(line, { speak: true }), 500);
+        const yum = rand(L().yum);
+        later(() => ttSay(yum, { speak: true }), 500);
       }
       later(next, 1500);
     });
@@ -205,10 +270,10 @@
       const parade = ['tacos', 'apple', 'goldfish', 'pbj', 'strawberries'].map(k => `<span>${ART[k]}</span>`).join('');
       frame({
         title: '', back: false, corner: false, hear: false,
-        speak: `Hi ${menu.kidName}! It's me, TT! Let's pick your lunch for ${when}!`,
+        speak: [line('hello'), line('letsPick')],
         body: `<div class="welcome">
             <div class="sign" id="sign"><h2>Hi ${esc(menu.kidName)}!</h2><p>Let's pick your lunch for ${esc(when)}!</p></div>
-            ${ttHTML('tt-hero wave', "Hi! I'm TT!")}
+            ${ttHTML('tt-hero wave', esc(line('helloBubble')))}
             <div class="parade">${parade}</div>
             <div class="go"><button class="big pulse" id="start">Let's go!</button></div>
           </div>`,
@@ -217,7 +282,7 @@
         sfx.yes();
         go(menu.schoolLunch ? 'school' : (menu.mains.length ? 'main' : 'snack'));
       };
-      ttEl().onclick = () => { sfx.roar(); ttDo('jump'); ttSay(rand(GIGGLE), { speak: true }); };
+      ttEl().onclick = () => { sfx.roar(); ttDo('jump'); ttSay(rand(L().giggle), { speak: true }); };
       // Parent door: press and hold the sign for 2 seconds to open the menu editor.
       const sign = document.getElementById('sign');
       let hold;
@@ -229,7 +294,7 @@
       const s = menu.schoolLunch;
       frame({
         title: `School lunch ${esc(menu.forLabel)}`, dir,
-        speak: `School lunch ${menu.forLabel} is ${s.name}. Do you want it?`,
+        speak: [line('schoolIs'), s.name, line('wantIt')],
         body: `<div class="school">
             <div class="card"><div class="art">${artFor(s)}</div><div class="word">${esc(s.name)}</div></div>
             <div class="yesno">
@@ -240,15 +305,15 @@
       let chosen = false;
       document.getElementById('yes').onclick = () => {
         if (chosen) return; chosen = true;
-        sfx.yes(); say(`Yum, ${s.name}!`);
-        ttDo('nod'); later(() => ttSay('Roar-some!', { speak: true }), 300);
+        sfx.yes(); say(line('yesSchool'));
+        ttDo('nod'); ttSay(line('yesSchool'));
         pick = { buying: true };
         later(() => go(menu.snacks.length ? 'snack' : 'summary'), 1400);
       };
       document.getElementById('no').onclick = () => {
         if (chosen) return; chosen = true;
-        sfx.no(); say('Okay, let\'s pack your lunch!');
-        ttDo('tilt'); ttSay('Pack it!');
+        sfx.no(); say(line('packIt'));
+        ttDo('tilt'); ttSay(line('packBubble'));
         pick = { buying: false };
         later(flow.afterSchool, 1300);
       };
@@ -256,21 +321,21 @@
 
     main(dir) {
       pick.buying = false;
-      chooser({ key: 'main', items: menu.mains, title: 'What do you want for lunch?', speak: 'What do you want for lunch?', next: flow.afterMain, dir });
+      chooser({ key: 'main', items: menu.mains, title: 'What do you want for lunch?', speak: line('mainQ'), next: flow.afterMain, dir });
     },
     fruit(dir) {
-      chooser({ key: 'fruit', items: menu.fruits, title: 'Pick a fruit!', speak: 'Pick a fruit!', next: flow.afterFruit, dir });
+      chooser({ key: 'fruit', items: menu.fruits, title: 'Pick a fruit!', speak: line('fruitQ'), next: flow.afterFruit, dir });
     },
     treat(dir) {
       chooser({
-        key: 'treat', items: menu.treats, title: 'Want a treat?', speak: 'Do you want a little treat?', next: flow.afterTreat, dir,
+        key: 'treat', items: menu.treats, title: 'Want a treat?', speak: line('treatQ'), next: flow.afterTreat, dir,
         extra: { id: 'none', name: 'No thanks', none: true, image: null, art: null },
       });
       // The "No thanks" card uses the crossed-circle art.
       const last = app.querySelector('.card:last-child .art'); if (last) last.innerHTML = ICON.none;
     },
     snack(dir) {
-      chooser({ key: 'snack', items: menu.snacks, title: 'Pick a snack!', speak: 'Now pick a snack!', next: () => go('summary'), dir });
+      chooser({ key: 'snack', items: menu.snacks, title: 'Pick a snack!', speak: line('snackQ'), next: () => go('summary'), dir });
     },
 
     summary(dir) {
@@ -282,10 +347,9 @@
         if (pick.treat) rows.push({ tag: 'Treat', item: pick.treat });
       }
       if (pick.snack) rows.push({ tag: 'Snack', item: pick.snack });
-      const spoken = rows.map(r => r.item.name).join(', ');
       frame({
         title: "Here's your order!", dir,
-        speak: `Here's your order! ${spoken}. Tap send it!`,
+        speak: [line('orderIntro'), ...rows.map(r => r.item.name), line('tapSend')],
         body: `<div class="ticket"><div class="ticket-row">${rows.map((r, i) => `
             <div class="item" style="animation: cardIn .5s ${i * 120}ms backwards cubic-bezier(.3,1.4,.5,1)"><div class="tag">${r.tag}</div><div class="art">${artFor(r.item)}</div><div class="word">${esc(r.item.name)}</div></div>`).join('')}
           </div></div>
@@ -295,7 +359,7 @@
             <button class="link" id="over">Start over</button>
           </div>`,
       });
-      later(() => { ttDo('wave'); ttSay('Yummy!'); }, 700);
+      later(() => { ttDo('wave'); ttSay(line('yummy')); }, 700);
       document.getElementById('over').onclick = () => { sfx.back(); SCREENS.welcome(); };
       const btn = document.getElementById('send');
       btn.onclick = async () => {
@@ -315,9 +379,9 @@
         } catch (e) {
           btn.disabled = false; btn.textContent = 'Try again'; btn.classList.add('pulse');
           const err = document.getElementById('err');
-          err.hidden = false; err.textContent = 'Uh oh, it didn\'t send. Ask Mom or Dad for help!';
+          err.hidden = false; err.textContent = line('oops');
           ttDo('tilt');
-          say('Uh oh, it didn\'t send. Ask Mom or Dad for help!');
+          say(line('oops'));
         }
       };
     },
@@ -326,20 +390,19 @@
       stack = []; current = 'done';
       frame({
         title: '', back: false, corner: false, hear: false,
-        speak: `Order placed! Great job, ${menu.kidName}! TT is telling Mom and Dad!`,
+        speak: [line('done1'), line('done2'), line('doneBye')],
         body: `<div class="done">
           <div class="done-text">
             <div class="stamp">ORDER PLACED</div>
             <h2>Great job, ${esc(menu.kidName)}!</h2>
-            <p>TT is telling Mom and Dad!</p>
+            <p>${esc(line('done2'))}</p>
           </div>
           <div class="done-go"><button class="big" id="home">All done</button></div>
           <figure class="polaroid"><img src="/tt-photo.jpg" alt="TT the tiger"><figcaption>TT</figcaption></figure>
-          ${ttHTML('dance', 'Roar-some!')}
+          ${ttHTML('dance', esc(line('doneBubble')))}
         </div>`,
       });
       sfx.win(); confetti();
-      later(() => say('Roar! See you at lunch!', { tt: true, queue: true }), 300);
       document.getElementById('home').onclick = () => { sfx.tap(); start(); };
       later(start, 25000);
     },
@@ -375,6 +438,9 @@
   async function start() {
     try {
       menu = await (await fetch('/api/menu', { cache: 'no-store' })).json();
+      // Warm up today's fixed lines (only the current day's versions of the {when} lines).
+      const days = /\b(tomorrow|Monday|Tuesday|Wednesday|Thursday|Friday)\b/;
+      prefetch([...TTLINES.fixedPhrases(menu.wiseguy ? 'wiseguy' : 'normal', menu.kidName)].filter(t => !days.test(t) || t.includes(menu.forLabel)));
       SCREENS.welcome();
     } catch (e) {
       app.innerHTML = `<section class="screen"><p class="error">Can't reach the lunch counter. Check the Wi-Fi!</p>
