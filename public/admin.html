@@ -77,7 +77,12 @@
     <main>
       <section>
         <h2>School lunch</h2>
-        <p class="hint">The kiosk asks about the next school day. Leave a day blank and she goes straight to packing. Tick "No school" for holidays and the kiosk skips that day. Tap a picture to use a photo.</p>
+        <p class="hint">The kiosk asks about the next school day. Lunches fill in automatically from the school's menu every few hours. Anything you change on a day by hand stays as you set it. Tick "No school" for days off. Tap a picture to use your own photo.</p>
+        <div class="settings" style="grid-template-columns: 1fr auto; margin-bottom: 6px">
+          <label>School menu link (Nutrislice) <input type="text" id="nutrisliceUrl" placeholder="https://district.nutrislice.com/menu/school-name/lunch"></label>
+          <button id="sync">Sync now</button>
+        </div>
+        <p class="hint" id="sync-status"></p>
         <div id="school"></div>
         <button id="more-days" class="ghost">Show more days</button>
       </section>
