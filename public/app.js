@@ -128,13 +128,34 @@
           source = ctx.createBufferSource();
           source.buffer = buf; source.connect(ctx.destination);
           source.onended = () => { source = null; done(); }; source.start();
+          readAlong(text, buf.duration);
         });
       } catch (e) {
-        if (mine === token) await deviceSay(text);
+        if (mine === token) { readAlong(text, 0.45 * text.split(/\s+/).length + 0.3); await deviceSay(text); }
       }
     }
     playing = false;
     if (queue.length) pump(); else settleIdle();
+  }
+
+  // ---------- read-along ----------
+  // Any text on screen marked data-read="..." lights up word by word while TT says that exact phrase,
+  // so she sees which written word goes with each spoken one. Timing is spread by word length.
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const wordsHTML = s => String(s).split(/\s+/).filter(Boolean).map(w => `<span class="w">${esc(w)}</span>`).join(' ');
+  const readable = (s, tag = 'span', cls = '') => `<${tag} class="${cls}" data-read="${esc(s)}">${wordsHTML(s)}</${tag}>`;
+  function readAlong(text, secs) {
+    app.querySelectorAll('[data-read]').forEach(el => { if (el.dataset.read === text) karaoke(el, secs); });
+  }
+  function karaoke(el, secs) {
+    const ws = [...el.querySelectorAll('.w')];
+    if (!ws.length) return;
+    (el._kt || []).forEach(clearTimeout); el._kt = [];
+    const wt = ws.map(w => w.textContent.replace(/[^A-Za-z0-9']/g, '').length + 2);
+    const total = wt.reduce((a, b) => a + b, 0), span = Math.max(0.3, secs - 0.2) * 1000;
+    let t = 60;
+    ws.forEach((w, i) => { el._kt.push(setTimeout(() => ws.forEach(x => x.classList.toggle('lit', x === w)), t)); t += span * wt[i] / total; });
+    el._kt.push(setTimeout(() => ws.forEach(x => x.classList.remove('lit')), t + 200));
   }
 
   // ---------- TT ----------
@@ -148,7 +169,7 @@
   function ttSay(line, { speak = false, ms = 2600 } = {}) {
     const t = ttEl(); if (!t) return;
     const b = t.querySelector('.bubble');
-    b.textContent = line; b.hidden = false;
+    b.dataset.read = line; b.innerHTML = wordsHTML(line); b.hidden = false;
     b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
     clearTimeout(b._h); b._h = setTimeout(() => { b.hidden = true; }, ms);
     if (speak) say(line, { queue: true });
@@ -188,9 +209,8 @@
   });
 
   // ---------- helpers ----------
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const card = (item, i) => `<button class="card" data-i="${i}" style="--i:${i}" aria-label="${esc(item.name)}">
-      <div class="art">${artFor(item)}</div><div class="word">${esc(item.name)}</div></button>`;
+      <div class="art">${artFor(item)}</div>${readable(item.name, 'div', 'word')}</button>`;
   const cols = n => n >= 5 ? 'five' : n === 4 ? 'four' : n === 3 ? 'three' : '';
 
   // The steps on her current path, for the paw-print progress trail.
@@ -217,7 +237,8 @@
     return `<div class="paws" aria-hidden="true">${s.map((_, i) => `<span class="${i < at ? 'on' : i === at ? 'now' : ''}">${ICON.paw}</span>`).join('')}</div>`;
   }
 
-  function frame({ title, speak, body, back = true, dir, corner = true, hear = true }) {
+  // nudge: true = remind her to pick after 18s, 'repeat' = just say the prompt again, false = stay quiet.
+  function frame({ title, speak, body, back = true, dir, corner = true, hear = true, onBack, nudge = true }) {
     timers.forEach(clearTimeout); timers = []; screenGen++;
     app.classList.toggle('with-tt', corner);
     app.innerHTML = `
@@ -228,13 +249,14 @@
       </header>
       <section class="screen ${dir === 'back' ? 'back-in' : ''}">${body}</section>
       ${corner ? ttHTML('tt-corner') : ''}`;
-    document.getElementById('back').onclick = goBack;
+    document.getElementById('back').onclick = onBack || goBack;
     document.getElementById('hear').onclick = () => { sfx.tap(); say(speak); ttDo('wave'); };
     const c = app.querySelector('.tt-corner');
     if (c) c.onclick = () => { sfx.roar(); ttDo('jump'); ttSay(rand(L().giggle), { speak: true }); };
     say(speak);
     // If she gets distracted, TT gently reminds her what to do.
-    if (speak && back) later(() => { ttDo('wave'); const nudge = line(current === 'summary' ? 'sendNudge' : 'pickOne'); ttSay(nudge); say([nudge, ...[].concat(speak)]); }, 18000);
+    if (speak && back && nudge === 'repeat') later(() => { ttDo('wave'); say(speak); }, 18000);
+    else if (speak && back && nudge) later(() => { ttDo('wave'); const nudge = line(current === 'summary' ? 'sendNudge' : 'pickOne'); ttSay(nudge); say([nudge, ...[].concat(speak)]); }, 18000);
   }
 
   function go(name, dir) {
@@ -251,7 +273,7 @@
   }
 
   // A list screen: tap one item, it pops and flies to TT, then we move on.
-  function chooser({ key, items, title, speak, next, extra, dir }) {
+  function chooser({ key, items, title, speak, next, extra, dir, section = key, cat }) {
     const list = extra ? items.concat([extra]) : items;
     frame({ title, speak, dir, body: `<div class="grid ${cols(list.length)}">${list.map(card).join('')}</div>` });
     prefetch(list.map(i => i.name));
@@ -271,7 +293,7 @@
         flyToTT(el.querySelector('.art'));
         later(() => ttSay(yum), 500);
       }
-      afterSpeech(() => next(item), 1500);
+      afterSpeech(() => challengeThen(section, { section, items, picked: item.none ? null : item, cat }, () => next(item)), 1500);
     });
   }
 
@@ -283,10 +305,216 @@
     afterTreat: () => go(menu.snacks.length ? 'snack' : 'summary'),
   };
 
+  // ---------- reading challenges ----------
+  // A short reading game after each part of the menu (and one before it starts):
+  //   word     - TT says one of her trick words; she finds it among 3-4 word tiles.
+  //   find     - TT says a food; she finds its name with no pictures to help.
+  //   match    - tap a word, then its picture, until every pair is matched.
+  //   sentence - tap word tiles in order to build "My snack is Funyuns." TT reads it back.
+  // Wrong taps just wiggle; after two misses the right answer glows, so she always finishes.
+  // Trick-word results go to the server, which gives a word one star per night she gets it
+  // right on the first try (up to 3 stars).
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const small = () => innerWidth < 600;
+  const learn = () => menu.learning || { challenges: 'off', words: [], stars: {} };
+  let ch = { done: new Set(), used: new Set(), last: null, gained: 0 };
+  // Which games fit each section, in order of preference. The same game won't run twice in a row.
+  const CH_PLAN = { start: ['word'], school: ['word'], main: ['match', 'find'], fruit: ['find', 'match'], treat: ['word', 'match'], snack: ['sentence', 'word'] };
+  const CH_OK = {
+    word: () => learn().words.length >= 3,
+    match: c => (c.items || []).length >= 2,
+    find: c => (c.items || []).length >= 2,
+    sentence: c => !!(c.picked && c.cat),
+  };
+  function challengeThen(section, ctx, next) {
+    const mode = learn().challenges;
+    if (mode === 'off' || (mode === 'ends' && section !== 'start' && section !== 'snack') || ch.done.has(section)) return next();
+    const plan = CH_PLAN[section] || ['word'];
+    const type = plan.find(t => t !== ch.last && CH_OK[t](ctx)) || plan.find(t => CH_OK[t](ctx));
+    if (!type) return next();
+    ch.done.add(section); ch.last = type;
+    CH[type](ctx, next);
+  }
+  // Back from a challenge returns to the menu screen she just finished (it won't ask again).
+  const backToPick = () => { sfx.back(); stopSpeech(); SCREENS[current]('back'); };
+  function chFrame(title, speak, body) {
+    frame({ title, speak, onBack: backToPick, nudge: 'repeat', body: `<div class="challenge"><div class="ch-badge">${ICON.star}<span>Reading challenge</span></div>${body}</div>` });
+  }
+  // Her trick-word list spells "I" with a capital; everything else is lowercase.
+  const trickOf = v => learn().words.find(w => w.toLowerCase() === String(v).toLowerCase());
+  function pickTrick() {
+    const lr = learn(), st = lr.stars || {};
+    let pool = lr.words.filter(w => !ch.used.has(w) && (st[w] || 0) < 3);
+    if (!pool.length || Math.random() < 0.2) pool = lr.words.filter(w => !ch.used.has(w));   // sometimes review a learned word
+    if (!pool.length) pool = lr.words;
+    pool = shuffle(pool).sort((a, b) => (st[a] || 0) - (st[b] || 0));
+    return pool[Math.floor(Math.random() * Math.min(3, pool.length))];
+  }
+  function starBurst() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const s = document.createElement('div');
+    s.className = 'star-pop'; s.innerHTML = ICON.star;
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 1400);
+  }
+  // Send results, celebrate any new star, then move on once TT is done talking.
+  async function finish(results, next) {
+    const screen = screenGen;
+    let gained = [];
+    if (results.length) {
+      try {
+        const r = await fetch('api/learn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ results }) });
+        if (r.ok) { const j = await r.json(); gained = j.gained || []; if (j.stars) menu.learning.stars = j.stars; }
+      } catch (e) { /* stars are a bonus; never block the order */ }
+    }
+    if (screen !== screenGen) return;
+    if (!gained.length) return afterSpeech(next, 1300);
+    ch.gained += gained.length;
+    afterSpeech(() => {
+      sfx.win(); starBurst(); ttDo('jump');
+      const s = line('newStar'); say(s); ttSay(s);
+      afterSpeech(next, 1500);
+    }, 400);
+  }
+  // Shared tap handling for "find the right tile" games.
+  function quiz({ target, isRight, trick, next, reveal }) {
+    let misses = 0, over = false;
+    const tiles = [...app.querySelectorAll('.tile')];
+    tiles.forEach(el => el.onclick = () => {
+      if (over) return;
+      if (isRight(el.dataset.v)) {
+        over = true;
+        el.classList.add('right'); sfx.yes(); ttDo('jump');
+        tiles.forEach(t => t !== el && t.classList.add('dim'));
+        const yay = line('right');
+        say([target, yay]); later(() => ttSay(yay), 400);
+        finish(trick ? [{ word: trick, firstTry: misses === 0 }] : [], next);
+      } else {
+        misses++; sfx.no(); ttDo('tilt');
+        el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+        const again = line('tryAgain');
+        say([again, target]); ttSay(again);
+        if (misses >= 2) {
+          const good = tiles.find(t => isRight(t.dataset.v));
+          if (good) { good.classList.add('hint'); if (reveal) reveal(good); }
+        }
+      }
+    });
+  }
+
+  const CH = {
+    word(ctx, next) {
+      const lr = learn();
+      const target = ctx.section === 'start' && lr.words.includes(lr.wordOfDay) && !ch.used.has(lr.wordOfDay) ? lr.wordOfDay : pickTrick();
+      ch.used.add(target);
+      const n = small() ? 3 : 4;
+      const opts = shuffle([target, ...shuffle(lr.words.filter(w => w.toLowerCase() !== target.toLowerCase())).slice(0, n - 1)]);
+      chFrame(ctx.section === 'start' ? "Today's word!" : 'Find the word!', [line(ctx.section === 'start' ? 'todayWord' : 'findWord'), target],
+        `<div class="tiles n${n}">${opts.map((w, i) => `<button class="tile" style="--i:${i}" data-v="${esc(w)}">${readable(w)}</button>`).join('')}</div>`);
+      prefetch([target, line('right'), line('tryAgain')]);
+      quiz({ target, isRight: v => v === target, trick: target, next });
+    },
+
+    find(ctx, next) {
+      const target = ctx.picked && ctx.items.includes(ctx.picked) ? ctx.picked : rand(ctx.items);
+      const opts = shuffle([target, ...shuffle(ctx.items.filter(i => i !== target)).slice(0, 2)]);
+      chFrame('Which one says it?', [line('findFood'), target.name],
+        `<div class="tiles food n${opts.length}">${opts.map((it, i) => `<button class="tile" style="--i:${i}" data-v="${esc(it.id)}">
+          <span class="tile-pic" hidden>${artFor(it)}</span>${readable(it.name)}</button>`).join('')}</div>`);
+      // Second miss: the right tile glows and shows its picture.
+      quiz({ target: target.name, isRight: v => v === target.id, next, reveal: el => { const p = el.querySelector('.tile-pic'); if (p) p.hidden = false; } });
+    },
+
+    match(ctx, next) {
+      const others = shuffle(ctx.items.filter(i => i !== ctx.picked));
+      const set = (ctx.picked && ctx.items.includes(ctx.picked) ? [ctx.picked, ...others] : others).slice(0, 3);
+      chFrame('Match them up!', line('matchQ'), `<div class="match">
+          <div class="col">${shuffle(set).map(it => `<button class="mt mw" data-side="w" data-id="${esc(it.id)}">${readable(it.name)}</button>`).join('')}</div>
+          <div class="col">${shuffle(set).map(it => `<button class="mt mp" data-side="p" data-id="${esc(it.id)}" aria-label="picture"><span class="art">${artFor(it)}</span></button>`).join('')}</div>
+        </div>`);
+      prefetch(set.map(i => i.name));
+      let sel = null, matched = 0, misses = 0;
+      const all = [...app.querySelectorAll('.mt')];
+      const partner = el => all.find(x => x.dataset.side !== el.dataset.side && x.dataset.id === el.dataset.id);
+      all.forEach(el => el.onclick = () => {
+        if (el.classList.contains('done')) return;
+        // Nothing picked yet, or another tile on the same side: (re)select this one.
+        if (!sel || sel.dataset.side === el.dataset.side) {
+          all.forEach(x => x.classList.remove('sel', 'hint'));
+          sel = el; el.classList.add('sel'); sfx.tap();
+          if (misses >= 2) partner(el).classList.add('hint');
+          return;
+        }
+        if (sel.dataset.id === el.dataset.id) {
+          [sel, el].forEach(x => { x.classList.remove('sel', 'hint'); x.classList.add('done', 'c' + matched); });
+          sel = null; matched++; sfx.yes();
+          const it = set.find(i => i.id === el.dataset.id);
+          say(it.name);
+          if (matched === set.length) {
+            const d = line('matchDone');
+            say(d, { queue: true }); later(() => { ttDo('jump'); ttSay(d); }, 600);
+            finish([], next);
+          }
+        } else {
+          misses++; sfx.no(); ttDo('tilt');
+          el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+          all.forEach(x => x.classList.remove('sel', 'hint')); sel = null;
+          const a = line('tryAgain'); say(a); ttSay(a);
+        }
+      });
+    },
+
+    sentence(ctx, next) {
+      const tpl = rand(TTLINES.SENTENCES);
+      const text = TTLINES.sentence(tpl, ctx.cat, ctx.picked.name);
+      // One tile per word, but the food name stays a single tile (with its picture to help).
+      const toks = tpl.replace(/\.$/, '').split(' ').map(t => t === '{x}' ? { v: ctx.picked.name, food: ctx.picked } : { v: t.replace('{cat}', ctx.cat) });
+      const sayTok = v => trickOf(v) || v;   // "My" is spoken from the "my" clip
+      chFrame('Build a sentence!', line('sentenceQ'), `<div class="sentence">
+          <div class="slots" data-read="${esc(text)}">${toks.map(() => '<span class="slot"></span>').join(' ')}<span class="dot">.</span></div>
+          <div class="tiles words">${shuffle(toks.map((t, i) => ({ ...t, i }))).map((t, k) => `<button class="tile" style="--i:${k}" data-v="${esc(t.v)}">
+            ${t.food ? `<span class="mini">${artFor(t.food)}</span>` : ''}<span>${esc(t.v)}</span></button>`).join('')}</div>
+        </div>`);
+      prefetch([...toks.map(t => sayTok(t.v)), text, line('readIt')]);
+      const slots = [...app.querySelectorAll('.slot')], tiles = [...app.querySelectorAll('.tile')];
+      const results = [];
+      let pos = 0, misses = 0;
+      tiles.forEach(el => el.onclick = () => {
+        if (pos >= toks.length || el.classList.contains('used')) return;
+        const want = toks[pos];
+        if (el.dataset.v === want.v) {
+          const slot = slots[pos];
+          slot.innerHTML = `<span class="w">${esc(want.v)}</span>`; slot.classList.add('filled');
+          el.classList.add('used'); tiles.forEach(t => t.classList.remove('hint'));
+          sfx.tap(); say(sayTok(want.v));
+          const tw = trickOf(want.v);
+          if (tw) results.push({ word: tw, firstTry: misses === 0 });
+          pos++; misses = 0;
+          if (pos === toks.length) {
+            // Unwrap the filled slots so the whole sentence reads along as one line.
+            slots.forEach(sl => sl.replaceWith(...sl.childNodes));
+            sfx.yes(); ttDo('jump');
+            const r = line('readIt'); ttSay(r);
+            say([r, text], { queue: true });
+            app.querySelector('.slots').classList.add('built');
+            finish(results, next);
+          }
+        } else {
+          misses++; sfx.no();
+          el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+          say(sayTok(el.dataset.v));   // hear what she tapped
+          if (misses >= 2) { const good = tiles.find(t => !t.classList.contains('used') && t.dataset.v === want.v); if (good) good.classList.add('hint'); }
+        }
+      });
+    },
+  };
+
   // ---------- screens ----------
   const SCREENS = {
     welcome() {
       pick = {}; stack = ['welcome']; current = 'welcome';
+      ch = { done: new Set(), used: new Set(), last: null, gained: 0 };
+      const lr = learn(), starCount = lr.words.reduce((n, w) => n + ((lr.stars || {})[w] || 0), 0);
       const when = menu.forLabel;
       const parade = ['tacos', 'apple', 'goldfish', 'pbj', 'strawberries'].map(k => `<span>${ART[k]}</span>`).join('');
       frame({
@@ -296,13 +524,16 @@
             <div class="sign" id="sign"><h2>Hi ${esc(menu.kidName)}!</h2><p>Let's pick your lunch for ${esc(when)}!</p></div>
             ${ttHTML('tt-hero wave', esc(line('helloBubble')))}
             <div class="parade">${parade}</div>
-            <div class="go"><button class="big pulse" id="start">Let's go!</button></div>
+            <div class="go"><button class="big pulse" id="start">Let's go!</button>
+              ${lr.words.length && lr.challenges !== 'off' ? `<button class="pill" id="mywords">${ICON.star}<span>My words</span><b>${starCount}</b></button>` : ''}</div>
           </div>`,
       });
       document.getElementById('start').onclick = () => {
         sfx.yes();
-        go(menu.schoolLunch ? 'school' : (menu.mains.length ? 'main' : 'snack'));
+        challengeThen('start', { section: 'start' }, () => go(menu.schoolLunch ? 'school' : (menu.mains.length ? 'main' : 'snack')));
       };
+      const mw = document.getElementById('mywords');
+      if (mw) mw.onclick = () => { sfx.tap(); go('words'); };
       ttEl().onclick = () => { sfx.roar(); ttDo('jump'); ttSay(rand(L().giggle), { speak: true }); };
       // Parent door: press and hold the sign for 2 seconds to open the menu editor (not in the public demo).
       const sign = document.getElementById('sign');
@@ -329,7 +560,7 @@
         const yes = line('yesSchool'); sfx.yes(); say(yes);
         ttDo('nod'); ttSay(yes);
         pick = { buying: true, route: 'main' };
-        afterSpeech(() => go(menu.snacks.length ? 'snack' : 'summary'), 1400);
+        afterSpeech(() => challengeThen('school', { section: 'school' }, () => go(menu.snacks.length ? 'snack' : 'summary')), 1400);
       };
       document.getElementById('no').onclick = () => {
         if (chosen) return; chosen = true;
@@ -343,14 +574,14 @@
         } else {
           say(line('packIt')); ttSay(line('packBubble'));
           pick = { buying: false, route: 'pack' };
-          afterSpeech(flow.afterSchool, 1300);
+          afterSpeech(() => challengeThen('school', { section: 'school' }, flow.afterSchool), 1300);
         }
       };
     },
 
     togo(dir) {
       chooser({
-        key: 'togo', items: togos(), title: 'On the Go lunch', speak: line('togoQ'), dir,
+        key: 'togo', section: 'school', items: togos(), title: 'On the Go lunch', speak: line('togoQ'), dir,
         extra: { id: 'pack', name: 'Pack my lunch', none: true, lineKey: 'packIt', image: null, art: null },
         next: item => {
           if (item.none) { pick.route = 'pack'; pick.buying = false; flow.afterSchool(); }
@@ -363,21 +594,21 @@
 
     main(dir) {
       pick.buying = false; pick.route = 'pack';
-      chooser({ key: 'main', items: menu.mains, title: 'What do you want for lunch?', speak: line('mainQ'), next: flow.afterMain, dir });
+      chooser({ key: 'main', cat: 'lunch', items: menu.mains, title: 'What do you want for lunch?', speak: line('mainQ'), next: flow.afterMain, dir });
     },
     fruit(dir) {
-      chooser({ key: 'fruit', items: menu.fruits, title: 'Pick a fruit!', speak: line('fruitQ'), next: flow.afterFruit, dir });
+      chooser({ key: 'fruit', cat: 'fruit', items: menu.fruits, title: 'Pick a fruit!', speak: line('fruitQ'), next: flow.afterFruit, dir });
     },
     treat(dir) {
       chooser({
-        key: 'treat', items: menu.treats, title: 'Want a treat?', speak: line('treatQ'), next: flow.afterTreat, dir,
+        key: 'treat', cat: 'treat', items: menu.treats, title: 'Want a treat?', speak: line('treatQ'), next: flow.afterTreat, dir,
         extra: { id: 'none', name: 'No thanks', none: true, image: null, art: null },
       });
       // The "No thanks" card uses the crossed-circle art.
       const last = app.querySelector('.card:last-child .art'); if (last) last.innerHTML = ICON.none;
     },
     snack(dir) {
-      chooser({ key: 'snack', items: menu.snacks, title: 'Pick a snack!', speak: line('snackQ'), next: () => go('summary'), dir });
+      chooser({ key: 'snack', cat: 'snack', items: menu.snacks, title: 'Pick a snack!', speak: line('snackQ'), next: () => go('summary'), dir });
     },
 
     summary(dir) {
@@ -394,7 +625,7 @@
         title: "Here's your order!", dir,
         speak: [line('orderIntro'), ...rows.map(r => r.item.name), line('tapSend')],
         body: `<div class="ticket"><div class="ticket-row">${rows.map((r, i) => `
-            <div class="item" style="animation: cardIn .5s ${i * 120}ms backwards cubic-bezier(.3,1.4,.5,1)"><div class="tag">${r.tag}</div><div class="art">${artFor(r.item)}</div><div class="word">${esc(r.item.name)}</div></div>`).join('')}
+            <div class="item" style="animation: cardIn .5s ${i * 120}ms backwards cubic-bezier(.3,1.4,.5,1)"><div class="tag">${r.tag}</div><div class="art">${artFor(r.item)}</div>${readable(r.item.name, 'div', 'word')}</div>`).join('')}
           </div></div>
           <div class="actions">
             <button class="big pulse" id="send">Send it!</button>
@@ -439,6 +670,7 @@
             <div class="stamp">ORDER PLACED</div>
             <h2>Great job, ${esc(menu.kidName)}!</h2>
             <p>${esc(line('done2'))}</p>
+            ${ch.gained ? `<div class="got-stars">${ICON.star}<span>+${ch.gained} new ${ch.gained === 1 ? 'star' : 'stars'} tonight!</span></div>` : ''}
           </div>
           <div class="done-go"><button class="big" id="home">All done</button></div>
           <img class="maddie" src="maddie.svg" width="260" height="330" alt="Maddie waving and dancing" draggable="false">
@@ -448,6 +680,21 @@
       sfx.win(); confetti();
       document.getElementById('home').onclick = () => { sfx.tap(); start(); };
       later(start, 25000);
+    },
+
+    // Her word book: every trick word with up to 3 stars. Tap a word to hear TT say it.
+    words(dir) {
+      const lr = learn(), st = lr.stars || {};
+      frame({
+        title: 'My words', speak: line('myWords'), dir, nudge: false,
+        body: `<div class="wordbook">${lr.words.map((w, i) => `<button class="wb${(st[w] || 0) >= 3 ? ' gold' : ''}" style="--i:${i}" data-w="${esc(w)}">
+            ${readable(w, 'span', 'wb-word')}<span class="wb-stars">${[0, 1, 2].map(k => `<span class="${k < (st[w] || 0) ? 'on' : ''}">${ICON.star}</span>`).join('')}</span></button>`).join('')}</div>`,
+      });
+      prefetch(lr.words);
+      app.querySelectorAll('.wb').forEach(el => el.onclick = () => {
+        sfx.tap(); say(el.dataset.w);
+        el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+      });
     },
   };
 

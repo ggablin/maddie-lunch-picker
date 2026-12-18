@@ -32,6 +32,19 @@
       oops: "Uh oh, it didn't send. Ask Mom or Dad for help!",
       yum: ['Yum!', 'Great pick!', 'Ooh, tasty!', 'Roar-some!', 'Good choice!', 'My favorite!'],
       giggle: ['Hee hee! That tickles!', 'Roar!', 'I love lunch!', "Rawr! I'm a tiger!", 'High five!'],
+      // Reading challenges
+      todayWord: ["Reading time! Find today's word:", "Here's today's word. Can you find it?"],
+      findWord: ['Can you find this word?', 'Find this word!', 'Where is this word?'],
+      findFood: 'Which one says',
+      matchQ: 'Match each word to its picture!',
+      sentenceQ: 'Build the sentence! Tap the words in order.',
+      readIt: "Let's read it together!",
+      right: ['You got it!', 'Great reading!', 'Yes! You read it!', 'Super reader!', 'Roar-some reading!'],
+      tryAgain: ['Oops! Try again.', 'Almost! Try another one.', 'Not that one. Try again!'],
+      hintLook: 'Look for the shiny one!',
+      matchDone: 'You matched them all!',
+      newStar: ['You earned a star!', 'A new star for your word book!'],
+      myWords: 'Look at all your words! Tap one to hear it.',
     },
     // Most entries are lists: TT picks one at random each time, so he doesn't repeat himself.
     wiseguy: {
@@ -75,6 +88,19 @@
         "Easy, easy. I'm a delicate guy.", 'Watch the stripes!', "Ayyy, I'm workin' here!", "That's my good side.",
         "Nobody touches the tiger. Except you. You're family.", 'Gabagool!',
         "You tickle me again, you're sleepin' with the fishes. The goldfish crackers!"],
+      // Reading challenges
+      todayWord: ["Reading time. Find today's word:", "School's in session. Find me today's word:"],
+      findWord: ['Find me this word.', 'Point to this word. Go ahead.', "Where's this word hidin'?"],
+      findFood: 'Which one says',
+      matchQ: ['Match the words to the pictures. Like a detective.', "Every word goes with a picture. Match 'em up."],
+      sentenceQ: ['Put the words in order, kid. Make a sentence.', "Line 'em up. Make a sentence."],
+      readIt: ['Now read it with me.', "Let's hear it. Read it with me."],
+      right: ['Atta girl! You can read!', "Now that's reading!", 'You read that like a pro.', 'Smart cookie!', "Ayyy! That's the one!"],
+      tryAgain: ['Eh, not that one. Try again.', "Nah, that ain't it. Try again.", 'Close, but no gabagool. Try again.'],
+      hintLook: 'Psst. Look at the shiny one.',
+      matchDone: ['All matched up. Very nice.', "Every one matched. You're good at this."],
+      newStar: ['You earned a star, kid!', "A gold star! Don't let it go to your head."],
+      myWords: ["Look at all these words. You're a big shot now.", 'Your word collection. Very impressive. Tap one.'],
     },
   };
 
@@ -87,7 +113,10 @@
       [/beautiful/gi, 'beeyoo-tee-ful'],       // Greg's pick (#4)
     ],
   };
+  // Single trick words said the way kindergarten teaches them ("a" is the "uh" sound).
+  const WORD_SAY = { a: 'uh' };
   function spoken(text, mode) {
+    if (WORD_SAY[text]) return WORD_SAY[text];
     let out = text;
     for (const [re, say] of PRONOUNCE[mode] || []) out = out.replace(re, m => (m[0] === m[0].toUpperCase() ? say[0].toUpperCase() + say.slice(1) : say));
     return out;
@@ -108,7 +137,25 @@
     return out;
   }
 
-  const api = { LINES, WHENS, fill, fixedPhrases, spoken };
+  // Maddie's kindergarten "trick words" (read and spell). Parents can replace the list in admin.
+  const TRICK_WORDS = ['the', 'a', 'and', 'are', 'to', 'is', 'his', 'as', 'has', 'was', 'we', 'she', 'he', 'be', 'me', 'I',
+    'you', 'they', 'or', 'for', 'of', 'have', 'from', 'by', 'my', 'do', 'one'];
+  // Sentences she builds from word tiles: {cat} is lunch/fruit/treat/snack, {x} the food she picked.
+  // Same in both modes so the voice clip is shared.
+  const SENTENCES = ['My {cat} is {x}.', 'I have {x} for my {cat}.'];
+  const CATS = { mains: 'lunch', fruits: 'fruit', treats: 'treat', snacks: 'snack' };
+  const sentence = (tpl, cat, x) => tpl.replace('{cat}', cat).replace('{x}', x);
+  // Every sentence TT might read back, for the server's allowlist and voice warm-up.
+  function sentencePhrases(menu) {
+    const out = new Set();
+    for (const [list, cat] of Object.entries(CATS)) {
+      out.add(cat);
+      for (const i of menu[list] || []) if (i.name) SENTENCES.forEach(t => out.add(sentence(t, cat, i.name.trim())));
+    }
+    return out;
+  }
+
+  const api = { LINES, WHENS, fill, fixedPhrases, spoken, TRICK_WORDS, SENTENCES, CATS, sentence, sentencePhrases };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TTLINES = api;
 })(this);

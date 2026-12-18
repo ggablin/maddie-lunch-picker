@@ -13,7 +13,7 @@ try {
   }
 } catch { /* no .env file */ }
 
-const { fixedPhrases, spoken } = require('./public/lines.js');
+const { fixedPhrases, spoken, TRICK_WORDS, sentencePhrases } = require('./public/lines.js');
 
 const PORT = Number(process.env.PORT) || 3000;
 // On Railway, mount a volume at /data so menu edits, photos and order history survive deploys.
@@ -21,6 +21,7 @@ const DATA_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : pat
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const MENU_FILE = path.join(DATA_DIR, 'menu.json');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
+const LEARN_FILE = path.join(DATA_DIR, 'learning.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const TZ = process.env.TZ_NAME || 'America/New_York';
 const ON_RAILWAY = !!process.env.RAILWAY_ENVIRONMENT;
@@ -172,8 +173,12 @@ function allowedPhrases(menu) {
     if (e && e.name) set.add(e.name.trim());
     for (const t of (e && e.onTheGo) || []) set.add(t.name.trim());
   }
+  for (const t of readingPhrases(menu)) set.add(t);
   return set;
 }
+// Reading challenges: each trick word on its own, plus the sentences she can build from the menu.
+const trickWords = menu => (Array.isArray(menu.trickWords) && menu.trickWords.length ? menu.trickWords : TRICK_WORDS);
+const readingPhrases = menu => new Set([...trickWords(menu), ...sentencePhrases(menu)]);
 
 const ttsKey = (voice, text) => crypto.createHash('sha1').update(`${voice}|${ELEVEN_MODEL}|${text}`).digest('hex');
 const inflight = new Map();
@@ -240,7 +245,7 @@ function warmVoices() {
     }
     // Only the active mode is warmed; the other mode fills in on demand if it is switched on.
     const mode = menu.wiseguy ? 'wiseguy' : 'normal', voice = voiceFor(menu, mode);
-    const jobs = [...new Set([...fixedPhrases(mode, kid), ...menuWords])].map(t => [voice, spoken(t, mode)]);
+    const jobs = [...new Set([...fixedPhrases(mode, kid), ...menuWords, ...readingPhrases(menu)])].map(t => [voice, spoken(t, mode)]);
     let made = 0, failed = 0, lastError = null;
     for (const [voice, text] of jobs) {
       const existed = fs.existsSync(path.join(TTS_DIR, ttsKey(voice, text) + '.mp3'));
@@ -327,6 +332,31 @@ async function syncSchoolMenu() {
   return menuSync;
 }
 
+// ---------- reading progress ----------
+// learning.json: { words: { the: { seen, firstTry, days: [YYYY-MM-DD...], last } }, wod: { day, word } }
+// A word earns one star per day she reads it right on the first try, up to 3 stars.
+const getLearning = () => { const L = readJson(LEARN_FILE, {}); L.words = L.words || {}; return L; };
+const starsMap = (L, words) => Object.fromEntries(words.map(w => [w, Math.min(3, ((L.words[w] || {}).days || []).length)]));
+// Today's word: one of the words with the fewest stars, the same all day so the whole evening agrees.
+function wordOfDay(L, words) {
+  const day = todayISO();
+  if (!words.length) return null;
+  if (L.wod && L.wod.day === day && words.includes(L.wod.word)) return L.wod.word;
+  const st = starsMap(L, words);
+  const pool = words.filter(w => st[w] < 3).length ? words.filter(w => st[w] < 3) : words;
+  const fewest = Math.min(...pool.map(w => st[w]));
+  const low = pool.filter(w => st[w] === fewest && w !== (L.wod && L.wod.word));
+  const from = low.length ? low : pool;
+  const word = from[parseInt(crypto.createHash('sha1').update(day).digest('hex').slice(0, 8), 16) % from.length];
+  L.wod = { day, word };
+  writeJson(LEARN_FILE, L);
+  return word;
+}
+function learningPublic(menu) {
+  const words = trickWords(menu), L = getLearning();
+  return { challenges: ['all', 'ends', 'off'].includes(menu.challenges) ? menu.challenges : 'all', words, stars: starsMap(L, words), wordOfDay: wordOfDay(L, words) };
+}
+
 // ---------- http helpers ----------
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -391,6 +421,7 @@ function publicMenu() {
     schoolLunch: entry && entry.name && !entry.noSchool
       ? { name: entry.name, art: entry.art || 'tray', image: entry.image || null, onTheGo: (entry.onTheGo || []).map(({ id, name, art, image }) => ({ id, name, art, image })) }
       : null,
+    learning: learningPublic(menu),
   };
   for (const k of LISTS) out[k] = (menu[k] || []).filter(i => i.available !== false).map(({ id, name, art, image }) => ({ id, name, art, image }));
   return out;
@@ -403,6 +434,9 @@ function validMenu(m) {
   }
   if (m.schoolLunch && typeof m.schoolLunch !== 'object') return 'schoolLunch must be an object keyed by date';
   for (const d of Object.keys(m.schoolLunch || {})) if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return `Bad date ${d}`;
+  if (m.trickWords !== undefined && (!Array.isArray(m.trickWords) || m.trickWords.length > 200
+    || m.trickWords.some(w => typeof w !== 'string' || !/^[A-Za-z'-]{1,20}$/.test(w)))) return 'Trick words must be single words (letters only)';
+  if (m.challenges !== undefined && !['all', 'ends', 'off'].includes(m.challenges)) return 'Bad reading challenge setting';
   return null;
 }
 
@@ -463,6 +497,21 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, order, text, notified: results.some(r => r.ok) });
     }
 
+    // Reading challenge results. Only words on her trick-word list count.
+    if (p === '/api/learn' && req.method === 'POST') {
+      const body = await readBody(req, 16 * 1024);
+      const words = trickWords(getMenu()), L = getLearning(), day = todayISO();
+      const before = starsMap(L, words);
+      for (const r of Array.isArray(body.results) ? body.results.slice(0, 20) : []) {
+        if (!r || !words.includes(r.word)) continue;
+        const w = L.words[r.word] = L.words[r.word] || { seen: 0, firstTry: 0, days: [] };
+        w.seen++; w.last = day;
+        if (r.firstTry === true) { w.firstTry++; if (!w.days.includes(day)) w.days.push(day); }
+      }
+      writeJson(LEARN_FILE, L);
+      const stars = starsMap(L, words);
+      return send(res, 200, { stars, gained: words.filter(w => stars[w] > before[w]) });
+    }
     // Latest order for the next school day. Plain-text summary is ready for an Alexa skill or Shortcut later.
     if (p === '/api/order/next' && req.method === 'GET') {
       if (!ADMIN_PIN || (!isAdmin(req) && url.searchParams.get('pin') !== ADMIN_PIN)) return send(res, 401, { error: 'PIN required' });
@@ -474,7 +523,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin/')) {
       if (!ADMIN_PIN) return send(res, 503, { error: 'Set the ADMIN_PIN variable to use admin' });
       if (!isAdmin(req)) return send(res, 401, { error: 'Wrong PIN' });
-      if (p === '/api/admin/menu' && req.method === 'GET') return send(res, 200, { menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date, today: todayISO(), voices: VOICES, tts: !!ELEVEN_KEY(), menuSync, defaultNutrislice: DEFAULT_NUTRISLICE });
+      if (p === '/api/admin/menu' && req.method === 'GET') return send(res, 200, { menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date, today: todayISO(), voices: VOICES, tts: !!ELEVEN_KEY(), menuSync, defaultNutrislice: DEFAULT_NUTRISLICE, defaultTrickWords: TRICK_WORDS, learning: { ...learningPublic(getMenu()), detail: getLearning().words } });
       if (p === '/api/admin/menu-sync' && req.method === 'POST') { const r = await syncSchoolMenu(); warmVoices(); return send(res, 200, { ...r, menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date }); }
       if (p === '/api/admin/menu' && req.method === 'PUT') {
         const m = await readBody(req);

@@ -30,6 +30,7 @@
   async function load() {
     const data = await api('/api/admin/menu');
     menu = data.menu; nextDay = data.nextDay; today = data.today;
+    learning = data.learning; defaultTrick = data.defaultTrickWords;
     const opts = (list, val) => list.map(v => `<option value="${v.id}" ${v.id === val ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
     $('ttVoice').innerHTML = opts(data.voices.normal, menu.ttVoice || data.voices.normal[0].id);
     $('wiseguyVoice').innerHTML = opts(data.voices.wiseguy, menu.wiseguyVoice || data.voices.wiseguy[0].id);
@@ -156,8 +157,29 @@
     });
   }
 
+  // ---------- reading ----------
+  let learning = null, defaultTrick = [];
+  const trickList = () => (menu.trickWords && menu.trickWords.length ? menu.trickWords : defaultTrick);
+  function renderReading() {
+    $('challenges').value = menu.challenges || 'all';
+    $('trickWords').value = trickList().join(' ');
+    $('wod').textContent = learning && learning.wordOfDay ? `Today's word: "${learning.wordOfDay}"` : '';
+    const d = (learning && learning.detail) || {};
+    $('progress').innerHTML = trickList().map(w => {
+      const s = d[w] || {}, n = Math.min(3, (s.days || []).length);
+      return `<tr><td><b>${esc(w)}</b></td><td class="stars">${'&#9733;'.repeat(n)}${'&#9734;'.repeat(3 - n)}</td>
+        <td>${s.seen ? `${s.firstTry || 0} of ${s.seen}` : '<span class="hint">not yet</span>'}</td><td>${esc(s.last || '')}</td></tr>`;
+    }).join('');
+  }
+  $('challenges').onchange = e => { menu.challenges = e.target.value; setDirty(); };
+  $('trickWords').oninput = e => {
+    const words = [...new Set(e.target.value.split(/[\s,]+/).map(w => w.trim()).filter(Boolean))];
+    menu.trickWords = words; setDirty();
+  };
+  $('trick-reset').onclick = () => { delete menu.trickWords; setDirty(); renderReading(); };
+
   function render() {
-    renderSchool(); renderLists();
+    renderSchool(); renderLists(); renderReading();
     $('kidName').value = menu.kidName || 'Maddie';
     $('readAloud').checked = menu.readAloud !== false;
     $('sounds').checked = menu.sounds !== false;
