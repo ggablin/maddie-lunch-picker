@@ -1,5 +1,5 @@
-// Cartoon food art. Each entry is SVG markup drawn on a 200x160 canvas.
-// Admin can swap any item to a real photo instead; photos often read better for a pre-reader.
+// Food assets: realistic illustrated cutouts, with native vector originals as an offline fallback.
+// Parents can still replace any default with a real photo from admin.
 (function () {
   const INK = '#3d2b1f';
   const o = (w = 5) => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
@@ -146,53 +146,105 @@
     none: `<svg viewBox="0 0 200 160"><circle cx="100" cy="80" r="50" fill="#eee" stroke="${INK}" stroke-width="5"/><path d="M66 114 L134 46" stroke="#e23b3b" stroke-width="10" stroke-linecap="round"/></svg>`,
   };
 
-  // TT, Maddie's stuffed tiger. Parts are grouped so CSS can animate them:
-  // .tt-tail wags, .tt-eyes blink, .tt-head bobs/nods/tilts, .tt-arm waves.
-  const FUR = '#d9762c', DARK = '#b25c1c', WHITE = '#fffaf2';
-  const stripe = d => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
-  const leg = (x, cls) => `<g class="${cls}">
-      <rect x="${x - 14}" y="146" width="28" height="64" rx="14" fill="${FUR}" ${o(4)}/>
-      ${stripe(`M${x - 11} 168 q8 3 13 -1`)}${stripe(`M${x - 10} 184 q8 3 13 -1`)}
-      <ellipse cx="${x}" cy="210" rx="16" ry="9" fill="${DARK}" ${o(4)}/></g>`;
-  const TT = `<svg viewBox="0 0 200 230" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <ellipse cx="100" cy="222" rx="78" ry="7" fill="#000" opacity=".1"/>
+  // TT is drawn as a soft, golden-brown plush tiger, modeled after the real toy.
+  // Keep the independent animation groups for waving, blinking, tilting and eating.
+  const TT = `<svg viewBox="0 0 200 230" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" role="presentation">
+    <defs>
+      <radialGradient id="tt-fur" cx=".35" cy=".23" r=".85"><stop stop-color="#f3c078"/><stop offset=".55" stop-color="#d7954c"/><stop offset="1" stop-color="#a35e29"/></radialGradient>
+      <linearGradient id="tt-paw" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#eab06a"/><stop offset=".65" stop-color="#c17b37"/><stop offset="1" stop-color="#a96228"/></linearGradient>
+      <radialGradient id="tt-cream" cx=".35" cy=".2" r=".88"><stop stop-color="#fffefa"/><stop offset=".75" stop-color="#f8efdf"/><stop offset="1" stop-color="#d8c7b4"/></radialGradient>
+      <radialGradient id="tt-nose" cx=".36" cy=".25" r=".85"><stop stop-color="#d5a05a"/><stop offset=".60" stop-color="#b87931"/><stop offset="1" stop-color="#8f4d20"/></radialGradient>
+      <radialGradient id="tt-eye" cx=".4" cy=".35" r=".7"><stop stop-color="#fff0a5"/><stop offset=".6" stop-color="#edb74a"/><stop offset="1" stop-color="#a36a18"/></radialGradient>
+      <linearGradient id="tt-ear" x2=".85" y2="1"><stop stop-color="#544033"/><stop offset="1" stop-color="#211f20"/></linearGradient>
+      <radialGradient id="tt-shadow"><stop stop-color="#55321b" stop-opacity=".24"/><stop offset="1" stop-color="#55321b" stop-opacity="0"/></radialGradient>
+    </defs>
+    <ellipse cx="99" cy="218" rx="89" ry="10" fill="url(#tt-shadow)"/>
     <g class="tt-tail">
-      <path d="M146 204 C178 210 196 190 186 162 C180 146 188 134 198 132" fill="none" stroke="${INK}" stroke-width="22" stroke-linecap="round"/>
-      <path d="M146 204 C178 210 196 190 186 162 C180 146 188 134 198 132" fill="none" stroke="${FUR}" stroke-width="14" stroke-linecap="round"/>
-      <path d="M150 205 C178 210 196 190 186 162 C180 146 188 134 194 132" fill="none" stroke="${INK}" stroke-width="14" stroke-dasharray="4 15"/>
+      <path d="M146 192 C175 207 194 189 185 161 Q179 146 188 135" fill="none" stroke="#80502c" stroke-width="20" stroke-linecap="round"/>
+      <path d="M146 192 C175 207 194 189 185 161 Q179 146 188 135" fill="none" stroke="url(#tt-paw)" stroke-width="16" stroke-linecap="round"/>
+      <path d="M146 192 C175 207 194 189 185 161 Q179 146 188 135" fill="none" stroke="#392e28" stroke-width="16" stroke-dasharray="7 13"/>
+      <path d="M185 144 Q185 139 188 135" fill="none" stroke="#392e28" stroke-width="15" stroke-linecap="round"/>
     </g>
-    <ellipse cx="54" cy="200" rx="28" ry="19" fill="${FUR}" ${o(4)}/>
-    <ellipse cx="146" cy="200" rx="28" ry="19" fill="${FUR}" ${o(4)}/>
-    <ellipse cx="36" cy="208" rx="14" ry="9" fill="${DARK}" ${o(4)}/>
-    <ellipse cx="164" cy="208" rx="14" ry="9" fill="${DARK}" ${o(4)}/>
-    <ellipse cx="100" cy="168" rx="56" ry="50" fill="${FUR}" ${o(4)}/>
-    <path d="M70 136 Q100 124 130 136 Q134 192 100 202 Q66 192 70 136 Z" fill="${WHITE}"/>
-    ${stripe('M50 158 q10 4 14 12')}${stripe('M150 158 q-10 4 -14 12')}${stripe('M48 178 q10 2 14 10')}${stripe('M152 178 q-10 2 -14 10')}
-    ${leg(74, 'tt-leg')}
+    <g stroke="#925b30" stroke-width="1.8" stroke-linejoin="round">
+      <ellipse cx="44" cy="194" rx="30" ry="24" transform="rotate(-23 44 194)" fill="url(#tt-paw)"/>
+      <ellipse cx="156" cy="194" rx="30" ry="24" transform="rotate(23 156 194)" fill="url(#tt-paw)"/>
+      <ellipse cx="30" cy="204" rx="15" ry="12" transform="rotate(-20 30 204)" fill="url(#tt-nose)"/>
+      <ellipse cx="170" cy="204" rx="15" ry="12" transform="rotate(20 170 204)" fill="url(#tt-nose)"/>
+      <path d="M36 174 Q55 179 61 194 M164 174 Q145 179 139 194" stroke="#392e28" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M42 156 Q51 132 75 127 Q100 117 125 127 Q149 132 158 156 Q172 204 132 213 Q100 221 68 213 Q29 204 42 156Z" fill="url(#tt-fur)"/>
+      <path d="M67 138 Q100 124 133 138 Q145 178 124 195 Q100 214 76 195 Q55 178 67 138Z" fill="url(#tt-cream)" stroke="#c8aa87" stroke-width="1"/>
+      <path d="M48 156 Q56 159 65 169 L50 165Z M44 175 Q54 176 64 188 L46 182Z M152 156 Q144 159 135 169 L150 165Z M156 175 Q146 176 136 188 L154 182Z" fill="#392e28" stroke="none"/>
+    </g>
+    <g class="tt-leg" transform="rotate(6 71 160)">
+      <path d="M58 150 Q73 139 85 160 L85 201 Q84 216 71 218 Q51 219 49 203 L50 169 Q51 157 58 150Z" fill="url(#tt-paw)" stroke="#925b30" stroke-width="1.8"/>
+      <path d="M52 169 Q66 175 81 167 Q76 181 53 177Z M51 186 Q65 188 83 180 Q80 195 52 194Z" fill="#392e28"/>
+      <ellipse cx="67" cy="207" rx="16" ry="10" fill="url(#tt-nose)" stroke="#a76832" stroke-width="1"/>
+      <path d="M61 212v-5 M69 214v-6 M76 211v-5" stroke="#945825" stroke-width="1.2" stroke-linecap="round"/>
+    </g>
     <g class="tt-head">
-      <circle cx="48" cy="38" r="23" fill="${INK}"/><circle cx="51" cy="42" r="15" fill="${WHITE}"/>
-      <circle cx="152" cy="38" r="23" fill="${INK}"/><circle cx="149" cy="42" r="15" fill="${WHITE}"/>
-      <ellipse cx="100" cy="86" rx="66" ry="60" fill="${FUR}" ${o(4)}/>
-      ${stripe('M76 36 Q100 48 124 36')}${stripe('M84 50 Q100 57 116 50')}${stripe('M92 29 Q100 33 108 29')}
-      ${stripe('M37 72 q10 2 16 8')}${stripe('M35 92 q10 0 16 4')}${stripe('M163 72 q-10 2 -16 8')}${stripe('M165 92 q-10 0 -16 4')}
-      <ellipse cx="72" cy="84" rx="21" ry="18" fill="${WHITE}"/>
-      <ellipse cx="128" cy="84" rx="21" ry="18" fill="${WHITE}"/>
+      <!-- Rounded lint-soft ears, cream cheek patches and long top-of-head stripes. -->
+      <ellipse cx="44" cy="44" rx="25" ry="27" transform="rotate(-30 44 44)" fill="url(#tt-ear)"/>
+      <ellipse cx="156" cy="44" rx="25" ry="27" transform="rotate(30 156 44)" fill="url(#tt-ear)"/>
+      <ellipse cx="45" cy="45" rx="18" ry="21" transform="rotate(-30 45 45)" fill="url(#tt-cream)" stroke="#d2c4af" stroke-width="1.4"/>
+      <ellipse cx="155" cy="45" rx="18" ry="21" transform="rotate(30 155 45)" fill="url(#tt-cream)" stroke="#d2c4af" stroke-width="1.4"/>
+      <path d="M100 15 C59 14 30 38 27 79 Q22 118 56 136 Q100 156 144 136 Q178 118 173 79 C170 38 141 14 100 15Z" fill="url(#tt-fur)" stroke="#986034" stroke-width="1.8"/>
+      <path d="M59 29 Q82 29 101 22 Q120 30 141 31 Q119 34 100 27 Q78 37 59 29Z M46 40 Q75 45 100 34 Q125 45 154 40 Q130 53 100 43 Q70 53 46 40Z M37 53 Q64 59 82 52 Q100 49 118 52 Q136 59 163 53 Q145 66 119 59 Q100 56 81 59 Q55 66 37 53Z" fill="#392e28"/>
+      <path d="M28 70 Q45 70 56 86 Q39 77 29 81Z M28 93 Q43 93 56 108 Q42 104 29 102Z M37 115 Q52 117 66 130 Q51 126 42 122Z M172 70 Q155 70 144 86 Q161 77 171 81Z M172 93 Q157 93 144 108 Q158 104 171 102Z M163 115 Q148 117 134 130 Q149 126 158 122Z" fill="#392e28"/>
+      <path d="M37 87 C43 71 58 66 70 74 Q82 82 84 101 Q77 115 55 112 Q38 104 37 87Z" fill="url(#tt-cream)"/>
+      <path d="M163 87 C157 71 142 66 130 74 Q118 82 116 101 Q123 115 145 112 Q162 104 163 87Z" fill="url(#tt-cream)"/>
       <g class="tt-eyes">
-        <circle cx="72" cy="85" r="10" fill="#f0a92b" stroke="${INK}" stroke-width="2.5"/>
-        <circle cx="74" cy="85" r="5.5" fill="${INK}"/><circle cx="76" cy="82" r="2" fill="#fff"/>
-        <circle cx="128" cy="85" r="10" fill="#f0a92b" stroke="${INK}" stroke-width="2.5"/>
-        <circle cx="126" cy="85" r="5.5" fill="${INK}"/><circle cx="128" cy="82" r="2" fill="#fff"/>
+        <ellipse cx="67" cy="87" rx="12.5" ry="14.5" fill="#322c25" stroke="#b78442" stroke-width="1"/>
+        <ellipse cx="133" cy="87" rx="12.5" ry="14.5" fill="#322c25" stroke="#b78442" stroke-width="1"/>
+        <ellipse cx="67" cy="88" rx="10" ry="12" fill="url(#tt-eye)"/>
+        <ellipse cx="133" cy="88" rx="10" ry="12" fill="url(#tt-eye)"/>
+        <ellipse cx="69" cy="86" rx="6.3" ry="9.5" fill="#201d1b"/>
+        <ellipse cx="131" cy="86" rx="6.3" ry="9.5" fill="#201d1b"/>
+        <circle cx="65" cy="82" r="3.4" fill="#fff"/><circle cx="127" cy="82" r="3.4" fill="#fff"/>
+        <circle cx="72" cy="92" r="1.3" fill="#fff" opacity=".8"/><circle cx="134" cy="92" r="1.3" fill="#fff" opacity=".8"/>
       </g>
-      <path d="M87 64 Q100 56 113 64 L119 102 Q100 112 81 102 Z" fill="${DARK}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M72 104 Q100 92 128 104 Q132 126 100 132 Q68 126 72 104 Z" fill="${WHITE}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M89 100 Q100 94 111 100 Q106 111 100 112 Q94 111 89 100 Z" fill="#f5c4a6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M100 112 V120 M91 122 Q100 128 109 122" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
-      <ellipse cx="58" cy="108" rx="8" ry="4.5" fill="#ff7b9c" opacity=".35"/>
-      <ellipse cx="142" cy="108" rx="8" ry="4.5" fill="#ff7b9c" opacity=".35"/>
+      <!-- TT has a large rounded tan fabric nose and white two-part muzzle. -->
+      <path d="M59 108 Q61 90 88 83 Q100 79 112 83 Q139 90 141 108 Q141 129 122 136 Q100 151 78 136 Q59 129 59 108Z" fill="url(#tt-cream)" stroke="#c6a98a" stroke-width="1.25"/>
+      <path d="M67 110 Q70 83 89 78 Q100 74 111 78 Q130 83 133 110 Q120 109 111 108 Q100 122 89 108 Q80 109 67 110Z" fill="url(#tt-nose)" stroke="#ab713a" stroke-width="1.2"/>
+      <path d="M81 87 Q100 75 119 87" stroke="#f0c48b" stroke-width="2.5" stroke-linecap="round" fill="none" opacity=".45"/>
+      <g class="tt-smile">
+        <path d="M100 113v11 M100 124 Q89 135 81 126 M100 124 Q111 135 119 126" fill="none" stroke="#63412e" stroke-width="2.3" stroke-linecap="round"/>
+      </g>
+      <g class="tt-mouth" opacity="0">
+        <ellipse cx="100" cy="127" rx="15" ry="10" fill="#513127"/>
+        <path d="M88 131 Q100 121 112 131 Q100 140 88 131" fill="#ed8f8b"/>
+      </g>
+      <g fill="#b88b6c" opacity=".65">
+        <circle cx="75" cy="117" r="1.5"/><circle cx="82" cy="120" r="1.5"/><circle cx="77" cy="124" r="1.2"/>
+        <circle cx="125" cy="117" r="1.5"/><circle cx="118" cy="120" r="1.5"/><circle cx="123" cy="124" r="1.2"/>
+      </g>
+      <g stroke="#ffe9c7" stroke-width="1.2" stroke-linecap="round" opacity=".35" fill="none">
+        <path d="M54 46l4 -3 M61 45l4 -3 M69 44l4 -3 M128 44l4 3 M136 45l4 3 M144 46l4 3"/>
+        <path d="M42 116l5 3 M47 123l5 3 M153 123l5 -3 M158 116l5 -3"/>
+      </g>
     </g>
-    ${leg(126, 'tt-arm')}
+    <g class="tt-arm">
+      <path d="M116 151 Q130 141 142 155 Q149 167 149 201 Q149 216 134 218 Q117 219 115 205 L112 170 Q112 157 116 151Z" fill="url(#tt-paw)" stroke="#925b30" stroke-width="1.8"/>
+      <path d="M116 169 Q130 178 146 167 L147 176 Q129 184 117 176Z M116 187 Q130 193 148 184 L149 193 Q130 200 117 195Z" fill="#392e28"/>
+      <ellipse cx="134" cy="207" rx="15.5" ry="10" fill="url(#tt-nose)" stroke="#a76832" stroke-width="1"/>
+      <path d="M127 212v-5 M134 214v-6 M141 211v-5" stroke="#945825" stroke-width="1.2" stroke-linecap="round"/>
+    </g>
   </svg>`;
 
+
+  // Local WebP cutouts are shared by the kiosk, order ticket, and parent editor.
+  // Preserve every existing art key and custom photo priority. A failed image load
+  // falls back to the matching original drawing rather than leaving an empty card.
+  const fallbackArt = { ...ART };
+  for (const key of Object.keys(ART)) {
+    ART[key] = `<img class="food-art" src="/artwork/${key}.webp" alt="" draggable="false" data-art="${key}">`;
+  }
+  document.addEventListener('error', event => {
+    const img = event.target;
+    if (img && img.matches && img.matches('img.food-art[data-art]')) {
+      const fallback = fallbackArt[img.dataset.art];
+      if (fallback) img.outerHTML = fallback;
+    }
+  }, true);
   window.TT = TT;
   window.ART = ART;
   window.ICON = ICON;
