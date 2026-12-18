@@ -30,6 +30,13 @@
   async function load() {
     const data = await api('/api/admin/menu');
     menu = data.menu; nextDay = data.nextDay; today = data.today;
+    const opts = (list, val) => list.map(v => `<option value="${v.id}" ${v.id === val ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
+    $('ttVoice').innerHTML = opts(data.voices.normal, menu.ttVoice || data.voices.normal[0].id);
+    $('wiseguyVoice').innerHTML = opts(data.voices.wiseguy, menu.wiseguyVoice || data.voices.wiseguy[0].id);
+    $('tts-status').textContent = data.tts
+      ? 'TT talks with ElevenLabs voices.'
+      : 'ElevenLabs is not connected (set ELEVENLABS_API_KEY on the server), so TT uses the iPad voice for now.';
+    $('warm').disabled = !data.tts;
     menu.schoolLunch = menu.schoolLunch || {};
     $('login').hidden = true; $('ui').hidden = false;
     render(); loadOrders(); setDirty(false);
@@ -130,7 +137,20 @@
     $('kidName').value = menu.kidName || 'Maddie';
     $('readAloud').checked = menu.readAloud !== false;
     $('sounds').checked = menu.sounds !== false;
+    $('wiseguy').checked = !!menu.wiseguy;
   }
+  $('wiseguy').onchange = e => { menu.wiseguy = e.target.checked; setDirty(); };
+  $('ttVoice').onchange = e => { menu.ttVoice = e.target.value; setDirty(); };
+  $('wiseguyVoice').onchange = e => { menu.wiseguyVoice = e.target.value; setDirty(); };
+  $('warm').onclick = async () => {
+    if (dirty) return toast('Save first, then record.');
+    $('warm').disabled = true; $('warm-out').textContent = 'Recording... (first time can take a minute or two)';
+    try {
+      const r = await api('/api/admin/voice-warm', { method: 'POST' });
+      $('warm-out').textContent = r ? `${r.total} phrases ready, ${r.made} newly recorded${r.failed ? `, ${r.failed} failed: ${r.lastError}` : ''}.` : 'Already recording in the background. Try again in a minute.';
+    } catch (e) { $('warm-out').textContent = e.message; }
+    $('warm').disabled = false;
+  };
   $('kidName').oninput = e => { menu.kidName = e.target.value.trim() || 'Maddie'; setDirty(); };
   $('readAloud').onchange = e => { menu.readAloud = e.target.checked; setDirty(); };
   $('sounds').onchange = e => { menu.sounds = e.target.checked; setDirty(); };

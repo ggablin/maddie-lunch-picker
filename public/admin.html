@@ -91,6 +91,18 @@
         </div>
       </section>
       <section>
+        <h2>TT's voice</h2>
+        <p class="hint" id="tts-status"></p>
+        <div class="settings">
+          <label>Regular voice <select id="ttVoice"></select></label>
+          <label class="chk"><span class="switch"><input type="checkbox" id="wiseguy"><span></span></span> Wiseguy mode</label>
+          <label>Wiseguy voice <select id="wiseguyVoice"></select></label>
+        </div>
+        <p class="hint">Wiseguy mode swaps TT's lines too ("Fuhgeddaboudit. We pack our own."). New words are recorded the first time they are needed, or all at once with the button below.</p>
+        <button id="warm">Record all of TT's lines now</button>
+        <pre id="warm-out" class="hint" style="white-space:pre-wrap"></pre>
+      </section>
+      <section>
         <h2>Notifications</h2>
         <p class="hint">Sends a test message to every channel set up on the server.</p>
         <button id="test">Send test message</button>

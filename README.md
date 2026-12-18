@@ -20,11 +20,20 @@ Open http://localhost:3000 (kiosk) and http://localhost:3000/admin (PIN `dev` lo
 - **Hidden door on the iPad:** press and hold the orange "Hi Maddie!" sign for 2 seconds to open admin from the home-screen app.
 - **Order history** is at the bottom.
 
+## TT's voice (ElevenLabs)
+TT does all the talking in an ElevenLabs voice: Teddy Twinkle normally, Bronx Guy in **wiseguy mode** (admin > TT's voice). Wiseguy mode also swaps his lines, which live in `public/lines.js`.
+- Set `ELEVENLABS_API_KEY` on Railway (or in a local `.env`). Without it, TT uses the iPad's built-in voice.
+- Each phrase is generated once and saved in `/data/tts`, so it is only paid for the first time. On startup and after every admin save, the server records any new phrases for the active mode in the background (about 57 phrases; roughly 1,500 characters for a full set).
+- The server only sends TT's own lines and the words on the menu to ElevenLabs, and caps new recordings at 400 per day.
+- Optional: `ELEVENLABS_MODEL` (default `eleven_v4`; falls back to `eleven_multilingual_v2` if the account rejects it).
+- If a voice errors with "voice not found", add that voice to My Voices in the ElevenLabs Voice Library first.
+
 ## Deploy to Railway
 1. Push this folder to a GitHub repo and create a Railway service from it (start command `node server.js` is picked up from package.json).
 2. Add a **volume** mounted at `/data` (menu edits, photos and order history live there; without it they reset on every deploy).
 3. Set variables:
    - `ADMIN_PIN` (required on Railway; admin stays locked without it)
+   - `ELEVENLABS_API_KEY` (TT's voice)
    - Email via Resend: `RESEND_API_KEY`, `NOTIFY_EMAILS=you@x.com,wife@y.com`, `NOTIFY_FROM="Lunch Counter <lunch@your-verified-domain>"`
    - and/or phone push via ntfy (free, no account): `NTFY_TOPIC=<long random string>`, then subscribe to that topic in the ntfy app on both phones.
 4. Generate a domain, open `/admin`, tap **Send test message**.
