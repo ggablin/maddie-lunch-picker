@@ -236,7 +236,7 @@
   // falls back to the matching original drawing rather than leaving an empty card.
   const fallbackArt = { ...ART };
   for (const key of Object.keys(ART)) {
-    ART[key] = `<img class="food-art" src="/artwork/${key}.webp" alt="" draggable="false" data-art="${key}">`;
+    ART[key] = `<img class="food-art" src="artwork/${key}.webp" alt="" draggable="false" data-art="${key}">`;
   }
   document.addEventListener('error', event => {
     const img = event.target;

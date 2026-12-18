@@ -28,6 +28,12 @@ TT does all the talking in an ElevenLabs voice: Teddy Twinkle normally, Bronx Gu
 - Optional: `ELEVENLABS_MODEL` (default `eleven_v4`; falls back to `eleven_multilingual_v2` if the account rejects it).
 - If a voice errors with "voice not found", add that voice to My Voices in the ElevenLabs Voice Library first.
 
+## Public demo (GitHub Pages)
+https://ggablin.github.io/maddie-lunch-picker/ is rebuilt from `main` on every push by `.github/workflows/pages.yml`.
+- Kiosk only, no admin. `demo/demo.js` stands in for the server: it serves the sample menu from `seed-menu.json`, sends no orders, and TT uses the device voice.
+- Add `?wiseguy=1` to the URL (or use the link in the corner tag) to try wiseguy mode's lines.
+- Keep the kiosk's paths relative (`style.css`, `api/menu`) so it works under the `/maddie-lunch-picker/` path.
+
 ## Deploy to Railway
 1. Push this folder to a GitHub repo and create a Railway service from it (start command `node server.js` is picked up from package.json).
 2. Add a **volume** mounted at `/data` (menu edits, photos and order history live there; without it they reset on every deploy).
