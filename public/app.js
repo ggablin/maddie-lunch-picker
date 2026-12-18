@@ -57,7 +57,7 @@
     const mode = menu.wiseguy ? 'wiseguy' : 'normal';
     const key = mode + '|' + text;
     if (!clips.has(key)) {
-      const p = fetch(`/api/tts?mode=${mode}&v=${encodeURIComponent(menu.voice)}&text=${encodeURIComponent(text)}`)
+      const p = fetch(`api/tts?mode=${mode}&v=${encodeURIComponent(menu.voice)}&text=${encodeURIComponent(text)}`)
         .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
         .then(b => ensureCtx().decodeAudioData(b));
       p.catch(() => clips.delete(key));   // let a failed clip be retried later
@@ -283,10 +283,10 @@
         go(menu.schoolLunch ? 'school' : (menu.mains.length ? 'main' : 'snack'));
       };
       ttEl().onclick = () => { sfx.roar(); ttDo('jump'); ttSay(rand(L().giggle), { speak: true }); };
-      // Parent door: press and hold the sign for 2 seconds to open the menu editor.
+      // Parent door: press and hold the sign for 2 seconds to open the menu editor (not in the public demo).
       const sign = document.getElementById('sign');
       let hold;
-      sign.addEventListener('pointerdown', () => { hold = setTimeout(() => location.href = '/admin', 2000); });
+      if (!window.LUNCH_DEMO) sign.addEventListener('pointerdown', () => { hold = setTimeout(() => location.href = '/admin', 2000); });
       ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => sign.addEventListener(ev, () => clearTimeout(hold)));
     },
 
@@ -366,7 +366,7 @@
         btn.disabled = true; btn.classList.remove('pulse'); btn.textContent = 'Sending...';
         sfx.tap();
         try {
-          const r = await fetch('/api/order', {
+          const r = await fetch('api/order', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               buying: !!pick.buying,
@@ -398,7 +398,7 @@
             <p>${esc(line('done2'))}</p>
           </div>
           <div class="done-go"><button class="big" id="home">All done</button></div>
-          <figure class="polaroid"><img src="/tt-photo.jpg" alt="TT the tiger"><figcaption>TT</figcaption></figure>
+          <figure class="polaroid"><img src="tt-photo.jpg" alt="TT the tiger"><figcaption>TT</figcaption></figure>
           ${ttHTML('dance', esc(line('doneBubble')))}
         </div>`,
       });
@@ -437,7 +437,7 @@
   // Reload the menu each time we return to the welcome screen so admin edits show up.
   async function start() {
     try {
-      menu = await (await fetch('/api/menu', { cache: 'no-store' })).json();
+      menu = await (await fetch('api/menu', { cache: 'no-store' })).json();
       // Warm up today's fixed lines (only the current day's versions of the {when} lines).
       const days = /\b(tomorrow|Monday|Tuesday|Wednesday|Thursday|Friday)\b/;
       prefetch([...TTLINES.fixedPhrases(menu.wiseguy ? 'wiseguy' : 'normal', menu.kidName)].filter(t => !days.test(t) || t.includes(menu.forLabel)));
