@@ -135,6 +135,7 @@ const VOICES = {
     { id: 'loY1uopAz31XyhAEhNSa', name: 'VALF (young playful boy)' },
   ],
   wiseguy: [
+    { id: 'R4IkkmPmU48OPyawVggB', name: 'Tony (Jersey wiseguy, custom)' },
     { id: 'cpCVbs5Y9KWoD7oczpKj', name: 'Bronx Guy' },
     { id: 'QzTKubutNn9TjrB7Xb2Q', name: 'Jerry B. (New York mobster)' },
     { id: 'HL5gV63zyFQqj0CXhajI', name: 'Jacob L. (gritty crime boss)' },
