@@ -299,3 +299,157 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- TT's lunch counter: tactile, softly lit artwork ---------- */
+:root {
+  --ink: #483224;
+  --cream: #fff6e7;
+  --orange: #ed923b;
+  --go: #268a52;
+  --go-dark: #22683d;
+  --stop: #d95855;
+  --stop-dark: #a93837;
+  --press: 5px;
+  --radius: 29px;
+}
+body {
+  background-color: var(--cream);
+  background-image:
+    radial-gradient(ellipse at 15% 18%, #ffe0a4a6 0, transparent 43%),
+    radial-gradient(ellipse at 92% 85%, #fbded8c4 0, transparent 55%),
+    radial-gradient(circle at 18px 18px, #bd793213 3px, transparent 4px);
+  background-size: auto, auto, 56px 56px;
+}
+.bar { min-height: 86px; }
+.round {
+  border: 2px solid #e9cda9;
+  background: linear-gradient(#fff, #fff8ed);
+  box-shadow: 0 5px 0 #e6c9a4, 0 9px 20px #71471814;
+}
+.round:active { box-shadow: 0 1px 0 #e6c9a4; }
+.card {
+  background: #fffdf8;
+  border: 3px solid #ecd5bc;
+  box-shadow: 0 var(--press) 0 #d8bb98, 0 12px 24px #73532b12;
+  padding: 11px 12px 15px;
+  min-width: 0;
+}
+.card:nth-child(4n+1) { background: linear-gradient(145deg,#fffdfa,#ffe9ec); border-color: #f1cbd2; box-shadow: 0 var(--press) 0 #dfabb8, 0 10px 24px #9c627414; }
+.card:nth-child(4n+2) { background: linear-gradient(145deg,#fffdfa,#e1f2ff); border-color: #badcea; box-shadow: 0 var(--press) 0 #9bc5d9, 0 10px 24px #427d9b14; }
+.card:nth-child(4n+3) { background: linear-gradient(145deg,#fffdfa,#e7f3da); border-color: #c9dfb4; box-shadow: 0 var(--press) 0 #afca96, 0 10px 24px #6d994414; }
+.card:nth-child(4n+4) { background: linear-gradient(145deg,#fffdfa,#fff1c5); border-color: #f0d999; box-shadow: 0 var(--press) 0 #ddc372, 0 10px 24px #9a7e4114; }
+.card:active, .card.picked { box-shadow: none; }
+.card.picked { outline: 5px solid #e99a36; outline-offset: 3px; border-color: #e99a36; }
+.art { border-radius: 18px; }
+.art img.food-art { object-fit: contain; border-radius: 0; }
+.word { font-size: clamp(25px, 3.65vw, 46px); line-height: 1.12; }
+.sign {
+  background: linear-gradient(165deg,#ffbb63,#e98a36);
+  color: #462c1b;
+  border: 3px solid #dc913e;
+  border-radius: 32px;
+  box-shadow: 0 7px 0 #b47132, 0 15px 35px #a2632f28, inset 0 2px 0 #ffe4ac;
+  transform: rotate(-1.5deg);
+  padding: clamp(18px,2.5vw,30px) clamp(24px,4vw,48px);
+  max-width: 100%;
+}
+.sign h2 { font-size: clamp(46px,7.2vw,84px); text-shadow: 0 2px 0 #fdd293; }
+.sign p { font-size: clamp(24px,3.1vw,37px); }
+.welcome { width: 100%; max-width: 1160px; }
+.parade { justify-content: center; max-width: 100%; }
+.parade span { width: clamp(60px,9.5vw,114px); }
+.parade img { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; }
+.big {
+  background: linear-gradient(165deg,#39ab68,#23834d);
+  border: 3px solid #206b3e;
+  box-shadow: 0 7px 0 #1b6238, 0 12px 25px #205f3724, inset 0 2px 0 #ffffff40;
+  text-shadow: 0 2px 1px #185f37;
+  padding: 18px 60px;
+  font-size: clamp(34px,5.6vw,58px);
+}
+.big:active { box-shadow: 0 1px 0 #1b6238; }
+.big:focus-visible,.yn:focus-visible,.round:focus-visible,.card:focus-visible,.link:focus-visible { outline: 4px solid #366fba; outline-offset: 4px; }
+.yn {
+  border: 3px solid #ffffffb9;
+  box-shadow: 0 7px 0 #7c4c3240, inset 0 3px 0 #ffffff45, 0 12px 25px #783c241d;
+}
+.yn.yes { background: linear-gradient(155deg,#50b976,#25884d); }
+.yn.no { background: linear-gradient(155deg,#f07972,#d64f4b); }
+.yn:active { box-shadow: 0 1px 0 #7c4c3240; }
+.ticket {
+  border: 3px solid #e5c6a1; border-radius: 28px;
+  box-shadow: 0 6px 0 #d4b48d, 0 14px 35px #6f47221b;
+  background: #fffefa;
+}
+.ticket .item .art { border: 2px solid #eed9bb; background: #fff6e6; }
+.ticket .tag { color: #825835; opacity: 1; letter-spacing: .035em; }
+.polaroid { border: 2px solid #e3c9ad; box-shadow: 0 6px 0 #d5b694, 0 15px 35px #6d4b2822; }
+.stamp { background: #e6f4df; border-width: 4px; color: #27683c; }
+.tt-tail { transform-origin: 146px 192px; }
+.tt-eyes { transform-origin: 100px 87px; }
+.tt-head { transform-origin: 100px 140px; }
+.tt-arm { transform-origin: 126px 152px; }
+.tt.munch .tt-mouth { animation: chomp .8s ease both; }
+.tt.munch .tt-smile { animation: hideSmile .8s ease both; }
+@keyframes chomp { 0%, 8%, 92%, 100% { opacity: 0; } 14%, 75% { opacity: 1; } }
+@keyframes hideSmile { 0%, 8%, 92%, 100% { opacity: 1; } 14%, 75% { opacity: 0; } }
+.bubble { border: 2px solid #dfc09a; box-shadow: 0 4px 0 #d4b18b, 0 8px 20px #80552b19; padding: 9px 16px; font-size: clamp(18px,2.6vw,30px); }
+.bubble::after { border-top-color: #dfc09a; bottom: -15px; border-width: 10px; border-top-width: 13px; border-bottom: 0; }
+.tt-corner { bottom: max(-14px, calc(env(safe-area-inset-bottom) - 14px)); width: clamp(105px,13vw,157px); }
+.tt-corner .bubble { font-size: clamp(18px,2.6vw,29px); }
+.paws { gap: 12px; }
+.paws svg { fill: #d2b39677; }
+.paws .on svg { fill: #e79a48; }
+.paws .now svg { fill: #b96120; }
+.flyer img.food-art { object-fit: contain; border-radius: 0; }
+#app.with-tt { padding-bottom: max(88px, calc(env(safe-area-inset-bottom) + 65px)); }
+@media (orientation: portrait) {
+  #app.with-tt { padding-bottom: max(124px, calc(env(safe-area-inset-bottom) + 100px)); }
+  .grid { gap: clamp(12px,2vw,22px); }
+  .grid .art { max-height: 22vh; }
+  .tt-hero { width: clamp(210px,42vw,355px); margin-top: 18px; }
+  .parade span { width: clamp(54px,12vw,98px); }
+  .tt-corner { width: clamp(112px,18vw,158px); }
+  .school { gap: 25px; }
+  .school .card .art { max-height: 30vh; }
+  .yn { width: clamp(130px,22vw,200px); height: clamp(130px,22vw,200px); }
+  .ticket .item .art { max-height: 17vh; }
+}
+@media (orientation: landscape) {
+  .welcome { grid-template-columns: minmax(0,.76fr) minmax(0,1.24fr); column-gap: clamp(16px,3vw,35px); }
+  .tt-hero { width: min(100%,345px); }
+  .grid .art { max-height: 30vh; }
+  .grid.four .art { max-height: 31vh; }
+  .grid.four .word { font-size: clamp(23px,3.1vw,39px); }
+  .school { flex-direction: row; justify-content: center; gap: clamp(26px,5vw,70px); }
+  .school .card { width: min(42vw,480px); }
+  .school .card .art { max-height: 42vh; }
+  .yn { width: clamp(105px,15vw,165px); height: clamp(105px,15vw,165px); }
+  .yesno { gap: clamp(15px,3vw,42px); }
+  .done { grid-template-columns: minmax(0,.75fr) minmax(0,1.6fr) minmax(0,.8fr); }
+  .polaroid { margin: 0; max-width: 100%; }
+  .done .tt { max-width: 100%; }
+}
+@media (max-width: 600px) {
+  #app { padding-left: 12px; padding-right: 12px; }
+  .bar { min-height: 64px; gap: 8px; }
+  .bar h1 { font-size: 27px; }
+  .round { width: 54px; height: 54px; }
+  .word { font-size: clamp(21px,5.3vw,30px); }
+  .card { padding: 7px 7px 10px; border-radius: 20px; }
+  .welcome { row-gap: 12px; }
+  .tt-hero { width: min(54vw,245px); margin-top: 14px; }
+  .sign h2 { font-size: clamp(36px,10vw,52px); }
+  .sign p { font-size: 24px; }
+  .big { font-size: 34px; padding: 14px 40px; }
+  .ticket { padding: 12px; }
+  .ticket-row { gap: 12px; }
+  .ticket .item .word { font-size: 20px; }
+  .actions { margin-top: 15px; gap: 8px; }
+  .done { gap: 15px; width: 100%; grid-template-columns: 1fr 1fr; }
+  .done h2 { font-size: 43px; }
+  .done p { font-size: 25px; margin-top: 8px; }
+  .done .tt, .polaroid { width: min(38vw,180px); margin: 0; }
+  .tt-corner { width: 100px; }
+  #app.with-tt { padding-bottom: 83px; }
+}

@@ -79,12 +79,15 @@
   function flyToTT(fromEl) {
     const t = ttEl();
     if (!t || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const a = fromEl.getBoundingClientRect(), b = t.getBoundingClientRect();
+    const a = fromEl.getBoundingClientRect();
+    const mouth = t.querySelector('.tt-mouth ellipse');
+    const b = (mouth || t).getBoundingClientRect();
+    ttDo('munch');
     const f = document.createElement('div');
     f.className = 'flyer'; f.innerHTML = fromEl.innerHTML;
     Object.assign(f.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
     document.body.appendChild(f);
-    const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height * 0.4 - (a.top + a.height / 2);
+    const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
     f.animate([
       { transform: 'translate(0,0) scale(1) rotate(0)' },
       { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 120}px) scale(.6) rotate(-20deg)`, offset: 0.5 },
@@ -132,6 +135,7 @@
 
   function frame({ title, speak, body, back = true, dir, corner = true, hear = true }) {
     timers.forEach(clearTimeout); timers = [];
+    app.classList.toggle('with-tt', corner);
     app.innerHTML = `
       <header class="bar">
         <button class="round ${back ? '' : 'hide'}" id="back" aria-label="Go back">${ICON.back}</button>

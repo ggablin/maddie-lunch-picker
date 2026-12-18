@@ -53,7 +53,7 @@
     } catch (e) { toast('Photo failed: ' + e.message); }
   };
   function choosePhoto(item) {
-    if (item.image && confirm('Remove this photo and go back to the drawing?')) { delete item.image; setDirty(); render(); return; }
+    if (item.image && confirm('Remove this photo and go back to the default food picture?')) { delete item.image; setDirty(); render(); return; }
     if (item.image) return;
     photoTarget = item; $('file').click();
   }
