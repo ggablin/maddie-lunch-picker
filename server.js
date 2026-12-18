@@ -150,9 +150,12 @@ const voiceFor = (menu, mode) => mode === 'wiseguy'
 // The only text TT will ever send to ElevenLabs: his fixed lines plus the words on the menu.
 function allowedPhrases(menu) {
   const kid = menu.kidName || 'Maddie';
-  const set = new Set([...fixedPhrases('normal', kid), ...fixedPhrases('wiseguy', kid), 'No thanks']);
+  const set = new Set([...fixedPhrases('normal', kid), ...fixedPhrases('wiseguy', kid), 'No thanks', 'Pack my lunch']);
   for (const k of ['mains', 'fruits', 'treats', 'snacks']) for (const i of menu[k] || []) if (i.name) set.add(i.name.trim());
-  for (const e of Object.values(menu.schoolLunch || {})) if (e && e.name) set.add(e.name.trim());
+  for (const e of Object.values(menu.schoolLunch || {})) {
+    if (e && e.name) set.add(e.name.trim());
+    for (const t of (e && e.onTheGo) || []) set.add(t.name.trim());
+  }
   return set;
 }
 
@@ -213,9 +216,12 @@ function warmVoices() {
   if (warming || !ELEVEN_KEY()) return warming;
   warming = (async () => {
     const menu = getMenu(), kid = menu.kidName || 'Maddie';
-    const menuWords = new Set(['No thanks']);
+    const menuWords = new Set(['No thanks', 'Pack my lunch']);
     for (const k of ['mains', 'fruits', 'treats', 'snacks']) for (const i of menu[k] || []) if (i.name) menuWords.add(i.name.trim());
-    for (const e of Object.values(menu.schoolLunch || {})) if (e && e.name) menuWords.add(e.name.trim());
+    for (const e of Object.values(menu.schoolLunch || {})) {
+      if (e && e.name) menuWords.add(e.name.trim());
+      for (const t of (e && e.onTheGo) || []) menuWords.add(t.name.trim());
+    }
     // Only the active mode is warmed; the other mode fills in on demand if it is switched on.
     const mode = menu.wiseguy ? 'wiseguy' : 'normal', voice = voiceFor(menu, mode);
     const jobs = [...new Set([...fixedPhrases(mode, kid), ...menuWords])].map(t => [voice, spoken(t, mode)]);
@@ -243,7 +249,7 @@ const parseNutrislice = url => {
 // Shorter names read better to a 5-year-old (and to TT).
 const cleanName = n => n.replace(/\b(Enriched|Homemade|Classic American|Fresh|Seasoned)\b/gi, '').replace(/\s+/g, ' ').trim();
 const ART_GUESS = [[/pizza|cruncher/i, 'pizza'], [/burger/i, 'burger'], [/taco/i, 'tacos'], [/nugget|tender|popcorn chicken/i, 'nuggets'],
-  [/hot ?dog/i, 'hotdog'], [/mac/i, 'mac'], [/grilled cheese/i, 'grilledcheese'], [/pasta|spaghetti|alfredo|ziti|meatball|lasagna/i, 'pasta']];
+  [/hot ?dog/i, 'hotdog'], [/hoagie|sandwich|wrap/i, 'turkey'], [/mac/i, 'mac'], [/grilled cheese/i, 'grilledcheese'], [/pasta|spaghetti|alfredo|ziti|meatball|lasagna/i, 'pasta']];
 const guessArt = n => (ART_GUESS.find(([re]) => re.test(n)) || [null, 'tray'])[1];
 let menuSync = { at: null, ok: null, detail: 'Not synced yet' };
 
@@ -260,13 +266,23 @@ async function syncSchoolMenu() {
       if (!r.ok) throw new Error(`Nutrislice ${r.status} for week of ${y}-${m}-${d}`);
       for (const day of (await r.json()).days || []) days.set(day.date, day.menu_items || []);
     }
-    const mains = {}, holidays = new Set();
+    const mains = {}, togo = {}, holidays = new Set();
     for (const [date, items] of days) {
       if (items.some(i => i.is_holiday || (!i.food && /no school|closed|holiday|break/i.test(i.text || '')))) holidays.add(date);
       // The first entree after the "Lunch" heading is the day's main meal; "On the Go" items are the daily alternates.
       const lunchAt = items.findIndex(i => i.is_section_title && /lunch/i.test(i.text || ''));
       const main = items.find((i, k) => k > lunchAt && i.food && i.category === 'entree');
       if (main) mains[date] = main.food;
+      // "On the Go" is the grab-and-go section: its entrees (not the dinner roll) are the alternates.
+      const togoAt = items.findIndex(i => i.is_section_title && /on the go/i.test(i.text || ''));
+      if (togoAt >= 0) {
+        const nextSection = items.findIndex((i, k) => k > togoAt && i.is_section_title);
+        const seen = new Set();
+        togo[date] = items.slice(togoAt + 1, nextSection < 0 ? undefined : nextSection)
+          .filter(i => i.food && i.category === 'entree')
+          .map(i => { const name = cleanName(i.food.name); return { id: String(i.food.id), name, art: guessArt(name), image: i.food.image_url || null }; })
+          .filter(t => !seen.has(t.name) && seen.add(t.name));
+      }
     }
     const lastPublished = Object.keys(mains).sort().pop();
     const menu = getMenu();   // re-read so a parent's save in the meantime isn't lost
@@ -278,7 +294,7 @@ async function syncSchoolMenu() {
       if (existing && existing.source !== 'nutrislice') continue;   // a parent set this day by hand
       if (mains[date] && !holidays.has(date)) {
         const name = cleanName(mains[date].name);
-        menu.schoolLunch[date] = { name, art: guessArt(name), image: mains[date].image_url || null, source: 'nutrislice' };
+        menu.schoolLunch[date] = { name, art: guessArt(name), image: mains[date].image_url || null, onTheGo: togo[date] || [], source: 'nutrislice' };
         filled++;
       } else if (holidays.has(date) || (lastPublished && date < lastPublished)) {
         // A weekday with no menu in the middle of published weeks means no school (e.g. winter break).
@@ -356,7 +372,9 @@ function publicMenu() {
     voice: voiceFor(menu, menu.wiseguy ? 'wiseguy' : 'normal'),
     forDate: date,
     forLabel: dayLabel(date, isTomorrow),
-    schoolLunch: entry && entry.name && !entry.noSchool ? { name: entry.name, art: entry.art || 'tray', image: entry.image || null } : null,
+    schoolLunch: entry && entry.name && !entry.noSchool
+      ? { name: entry.name, art: entry.art || 'tray', image: entry.image || null, onTheGo: (entry.onTheGo || []).map(({ id, name, art, image }) => ({ id, name, art, image })) }
+      : null,
   };
   for (const k of LISTS) out[k] = (menu[k] || []).filter(i => i.available !== false).map(({ id, name, art, image }) => ({ id, name, art, image }));
   return out;
@@ -409,7 +427,9 @@ const server = http.createServer(async (req, res) => {
         placedAt: new Date().toISOString(),
         forDate: pub.forDate,
         buying: !!body.buying && !!pub.schoolLunch,
-        schoolLunch: body.buying && pub.schoolLunch ? pub.schoolLunch.name : null,
+        schoolLunch: !(body.buying && pub.schoolLunch) ? null
+          : body.togo ? (() => { const t = pub.schoolLunch.onTheGo.find(x => x.id === String(body.togo)); return t ? `On the Go: ${t.name}` : pub.schoolLunch.name; })()
+          : pub.schoolLunch.name,
         main: body.buying ? null : find('mains', body.main)?.name || null,
         fruit: body.buying ? null : find('fruits', body.fruit)?.name || null,
         treat: body.buying ? null : find('treats', body.treat)?.name || null,
