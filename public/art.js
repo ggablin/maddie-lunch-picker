@@ -251,6 +251,6 @@
   window.ICON = ICON;
   window.ART_KEYS = Object.keys(ART);
   window.artFor = item => item && item.image
-    ? `<img src="${item.image}" alt="" draggable="false">`
+    ? `<img src="${item.image}"${/\/gen-/.test(item.image) ? ' class="food-art"' : ''} alt="" draggable="false">`
     : (ART[item && item.art] || ART.tray);
 })();
