@@ -73,12 +73,39 @@
     ['sparkle', `<path d="M50 4q6 38 44 46-38 8-44 46-6-38-44-46 38-8 44-46z" fill="#c69cff" stroke="#8e5cc7" stroke-width="4" stroke-linejoin="round"/>
       <path d="M80 10q2 10 10 12-8 2-10 12-2-10-10-12 8-2 10-12z" fill="#ffd23f"/>`],
   ];
-  const STICKERS = S.map(([id, art]) => ({ id, art }));
+  // Unlock order. Every fifth sticker (5th, 10th, 15th...) is a special sparkly one, so the
+  // best designs sit in those spots. TT stays first (she starts with him).
+  const ORDER = ['tt', 'sun', 'flower', 'butterfly', 'star', 'rocket', 'cupcake', 'icecream', 'balloon', 'heart',
+    'music', 'bolt', 'planet', 'fish', 'gem', 'cat', 'dog', 'smile', 'moon', 'crown',
+    'cloud', 'strawberry', 'donut', 'pizza', 'rainbow', 'paw', 'apple', 'sparkle'];
+  const byId = Object.fromEntries(S);
+  const STICKERS = ORDER.map(id => ({ id, art: byId[id] }));
+  const isSparkly = i => i % 5 === 4;
+
+  // Sparkly extras: a rainbow shine that sweeps across the drawing, and little stars that twinkle around it.
+  const SHINE = `<defs>
+    <linearGradient id="stk-holo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".42" stop-color="#ffb3e1" stop-opacity=".85"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity="1"/><stop offset=".58" stop-color="#a8e4ff" stop-opacity=".85"/>
+      <stop offset=".7" stop-color="#fff" stop-opacity="0"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-1 -1; 1 1" dur="2.4s" repeatCount="indefinite"/>
+    </linearGradient>
+    <pattern id="stk-glitter" width="9" height="9" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#fff" opacity=".9"/><circle cx="6.5" cy="5.5" r=".8" fill="#fff6c2" opacity=".9"/><circle cx="3.5" cy="7.5" r=".6" fill="#ffd6f0"/>
+    </pattern></defs>`;
+  // Each star sits in its own group so the twinkle animation doesn't undo its position.
+  const TWINKLE = d => `<g transform="translate(${d})"><path d="M0-13C1.5-3 3-1.5 13 0 3 1.5 1.5 3 0 13-1.5 3-3 1.5-13 0-3-1.5-1.5-3 0-13z"/></g>`;
+  const twinkles = `<g class="twk">${TWINKLE('6 8')}${TWINKLE('94 22')}${TWINKLE('86 92')}${TWINKLE('14 70')}</g>`;
+  // Just the twinkling stars, for the locked sparkly spots in the tray.
+  const twinkleSVG = `<svg class="stk tease" viewBox="-10 -10 120 120" aria-hidden="true">${twinkles}</svg>`;
 
   // The die-cut look: the same drawing again underneath, fattened into a white outline.
   const stickerSVG = i => {
     const s = STICKERS[i];
-    return s ? `<svg class="stk" viewBox="-10 -10 120 120" aria-hidden="true"><g class="stk-o">${s.art}</g>${s.art}</svg>` : '';
+    if (!s) return '';
+    const sparkle = isSparkly(i);
+    return `<svg class="stk${sparkle ? ' sparkly' : ''}" viewBox="-10 -10 120 120" aria-hidden="true">${sparkle ? SHINE : ''}<g class="stk-o">${s.art}</g>${s.art}`
+      + (sparkle ? `<g class="stk-d">${s.art}</g><g class="stk-g">${s.art}</g>${twinkles}` : '') + '</svg>';
   };
 
   // Her lunchbox, in the color she picks. Stickers sit on top as HTML, positioned in percent so it works at any size.
@@ -106,5 +133,5 @@
   const lunchboxHTML = (items = [], cls = '', color) => `<div class="lbox ${cls}">${lunchboxSVG(color)}${items.map((it, k) =>
     `<div class="lb-stk" data-k="${k}" style="left:${it.x}%;top:${it.y}%;--r:${it.r}deg">${stickerSVG(it.i)}</div>`).join('')}</div>`;
 
-  Object.assign(window, { STICKERS, stickerSVG, lunchboxHTML, lunchboxSVG, LUNCHBOX_COLORS });
+  Object.assign(window, { STICKERS, isSparkly, stickerSVG, twinkleSVG, lunchboxHTML, lunchboxSVG, LUNCHBOX_COLORS });
 })();

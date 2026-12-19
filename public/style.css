@@ -649,3 +649,19 @@ body {
 .lb-colors { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 .swatch { width: clamp(40px, 5vw, 54px); aspect-ratio: 1; border-radius: 50%; background: var(--c); border: 4px solid #fff; box-shadow: 0 0 0 2px #e3cdb2, 0 3px 6px #6b442022; cursor: pointer; }
 .swatch.on { box-shadow: 0 0 0 4px #3d2b1f, 0 3px 6px #6b442022; transform: scale(1.1); }
+
+/* Sparkly stickers: a rainbow shine sweeps across, and little stars twinkle around the edge. */
+.stk-g * { fill: url(#stk-holo) !important; stroke: none !important; }
+.stk-d * { fill: url(#stk-glitter) !important; stroke: none !important; }
+.stk .twk path { fill: #fff; stroke: #f6c23e; stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: twinkle 1.8s ease-in-out infinite; }
+.stk .twk g:nth-child(2) path { animation-delay: .45s; } .stk .twk g:nth-child(3) path { animation-delay: .9s; } .stk .twk g:nth-child(4) path { animation-delay: 1.35s; }
+@keyframes twinkle { 0%, 100% { transform: scale(.2) rotate(0deg); opacity: 0; } 45% { transform: scale(1.15) rotate(45deg); opacity: 1; } }
+.stk.sparkly { filter: drop-shadow(0 2px 2px rgba(70, 45, 20, .35)) drop-shadow(0 0 6px rgba(255, 214, 120, .8)); }
+/* Locked sparkly spots: a dark shape with gold stars twinkling around it, so she knows something special is coming. */
+.tray-stk.locked { position: relative; }
+.tray-stk.locked.secret { background: linear-gradient(135deg, #fff4d6, #f7e6ff); }
+.tray-stk.locked .stk.sparkly { filter: brightness(0) opacity(.13); }
+.tray-stk.locked .tease { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); filter: none; }
+.tray-stk.locked .tease .twk path { fill: #f6c23e; stroke: none; }
+.sparkly-chip { background: linear-gradient(90deg, #fff1fa, #fff7d6, #eaf6ff); border-color: #f0c2e0; }
+@media (prefers-reduced-motion: reduce) { .stk .twk path { opacity: 1; transform: none; } }

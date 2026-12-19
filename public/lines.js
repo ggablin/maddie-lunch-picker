@@ -47,6 +47,7 @@
       myWords: 'Look at all your words! Tap one to hear it.',
       lunchboxQ: 'Decorate your lunchbox! Drag the stickers onto it.',
       stickerNew: 'Three stars! You unlocked a new sticker for your lunchbox!',
+      stickerSparkly: 'Whoa! Three stars! You unlocked a special sparkly sticker! Look at it twinkle!',
     },
     // Most entries are lists: TT picks one at random each time, so he doesn't repeat himself.
     wiseguy: {
@@ -115,6 +116,7 @@
       myWords: ["Look at all these words. You're a big shot now.", 'Your word collection. Very impressive. Tap one.'],
       lunchboxQ: ["Your lunchbox. Make it look good, kid. Drag the stickers on.", 'Every boss needs a nice lunchbox. Drag some stickers on there.'],
       stickerNew: ['Three stars! You got yourself a new sticker. Go decorate that lunchbox.', "Three stars! That's a new sticker for the lunchbox. You earned it."],
+      stickerSparkly: ["Madonna mia! A sparkly sticker! That's the good stuff, kid. Only for the family.", 'Three stars! You got a sparkly one. Now that is a sticker with class.'],
     },
   };
 
