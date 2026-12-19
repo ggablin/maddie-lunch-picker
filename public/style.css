@@ -671,3 +671,20 @@ body {
 .tray-stk.locked .tease .twk path { fill: #f6c23e; stroke: none; }
 .sparkly-chip { background: linear-gradient(90deg, #fff1fa, #fff7d6, #eaf6ff); border-color: #f0c2e0; }
 @media (prefers-reduced-motion: reduce) { .stk .twk path { opacity: 1; transform: none; } }
+
+/* Her stickers decorating the welcome and done screens */
+.deco { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.deco-stk { position: absolute; width: clamp(52px, 7.5vw, 96px); aspect-ratio: 1; transform: translate(-50%, -50%) rotate(var(--r)); animation: decoFloat 4.5s ease-in-out infinite; animation-delay: var(--d); opacity: .92; }
+.deco-stk svg { width: 100%; height: 100%; display: block; }
+@keyframes decoFloat { 50% { transform: translate(-50%, calc(-50% - 8px)) rotate(calc(var(--r) * -0.5)); } }
+.welcome, .done { position: relative; z-index: 1; }
+@media (max-width: 600px) { .deco-stk { width: 46px; } }
+/* Phone welcome: both buttons on one row, slightly smaller TT, so it fits without scrolling */
+@media (max-width: 600px) {
+  .pills { flex-wrap: nowrap; gap: 8px; }
+  .pill { font-size: 15px; padding: 6px 12px 6px 8px; gap: 6px; }
+  .pill svg { width: 22px; height: 22px; }
+  .pill b { padding: 0 8px; }
+  .pill-box { width: 24px; }
+  .tt-hero { width: min(46vw, 210px) !important; }
+}
