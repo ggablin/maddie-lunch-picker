@@ -30,7 +30,7 @@
   async function load() {
     const data = await api('/api/admin/menu');
     menu = data.menu; nextDay = data.nextDay; today = data.today;
-    learning = data.learning; defaultTrick = data.defaultTrickWords;
+    learning = data.learning; defaultTrick = data.defaultTrickWords; photoMaker = data.photoMaker;
     const opts = (list, val) => list.map(v => `<option value="${v.id}" ${v.id === val ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
     $('ttVoice').innerHTML = opts(data.voices.normal, menu.ttVoice || data.voices.normal[0].id);
     $('wiseguyVoice').innerHTML = opts(data.voices.wiseguy, menu.wiseguyVoice || data.voices.wiseguy[0].id);
@@ -65,6 +65,21 @@
       photoTarget.image = url; setDirty(); render(); toast('Photo added. Tap Save.');
     } catch (e) { toast('Photo failed: ' + e.message); }
   };
+  // ---------- photo maker: ask OpenAI for a food photo of the item ----------
+  let photoMaker = false;
+  const SPARKLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
+  const makeBtn = () => `<button class="icon ghost make-photo" data-f="gen" title="Make a photo" aria-label="Make a photo">${SPARKLE}</button>`;
+  async function makePhoto(item, btn) {
+    if (!photoMaker) return toast('To make photos, add OPENAI_API_KEY in Railway.');
+    if (!(item.name || '').trim()) return toast('Type the name first.');
+    if (item.image && !confirm(`Replace the photo of ${item.name} with a new one?`)) return;
+    btn.disabled = true; btn.classList.add('busy'); toast(`Making a photo of ${item.name}... (about 20 seconds)`);
+    try {
+      const { url } = await api('/api/admin/make-photo', { method: 'POST', body: JSON.stringify({ name: item.name }) });
+      item.image = url; setDirty(); render(); toast('Photo made. Tap Save.');
+    } catch (e) { toast(e.message); btn.disabled = false; btn.classList.remove('busy'); }
+  }
+
   function choosePhoto(item) {
     if (item.image && confirm('Remove this photo and go back to the default food picture?')) { delete item.image; setDirty(); render(); return; }
     if (item.image) return;
@@ -91,7 +106,7 @@
         ${thumb(e.name ? { art: e.art || 'tray', image: e.image } : { art: 'tray' })}
         <input type="text" data-f="name" placeholder="No school lunch listed" value="${esc(e.name)}">
         ${artSelect(e.art || 'tray')}
-        <label class="chk"><input type="checkbox" data-f="noSchool" ${e.noSchool ? 'checked' : ''}> No school</label>
+        <div class="tools">${makeBtn()}<label class="chk"><input type="checkbox" data-f="noSchool" ${e.noSchool ? 'checked' : ''}> No school</label></div>
       </div>`;
     }).join('');
     $('school').querySelectorAll('.date-row').forEach(row => {
@@ -107,6 +122,7 @@
       row.querySelector('[data-f=art]').onchange = ev => { entry().art = ev.target.value; setDirty(); renderSchool(); };
       row.querySelector('[data-f=noSchool]').onchange = ev => { entry().noSchool = ev.target.checked || undefined; tidy(); setDirty(); renderSchool(); };
       row.querySelector('[data-f=photo]').onclick = () => choosePhoto(entry());
+      row.querySelector('[data-f=gen]').onclick = ev => makePhoto(entry(), ev.currentTarget);
     });
   }
   $('more-days').onclick = () => { days += 15; renderSchool(); };
@@ -137,6 +153,7 @@
         <input type="text" data-f="name" value="${esc(it.name)}">
         ${artSelect(it.art)}
         <div class="tools">
+          ${makeBtn()}
           <label class="switch" title="Available"><input type="checkbox" data-f="available" ${it.available !== false ? 'checked' : ''}><span></span></label>
           <button class="icon ghost" data-f="del" aria-label="Delete">${TRASH}</button>
         </div></div>`).join('')}
@@ -155,6 +172,7 @@
         row.querySelector('[data-f=art]').onchange = e => { it.art = e.target.value; setDirty(); renderLists(); };
         row.querySelector('[data-f=available]').onchange = e => { it.available = e.target.checked; row.classList.toggle('off', !it.available); setDirty(); };
         row.querySelector('[data-f=photo]').onclick = () => choosePhoto(it);
+        row.querySelector('[data-f=gen]').onclick = e => makePhoto(it, e.currentTarget);
         row.querySelector('[data-f=del]').onclick = () => { if (confirm(`Delete ${it.name}? (Switching it off is usually enough.)`)) { list.splice(+row.dataset.i, 1); setDirty(); renderLists(); } };
       });
     });

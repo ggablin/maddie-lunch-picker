@@ -624,7 +624,7 @@ body {
 .lbox.drop-over { outline: 6px dashed #366fba; outline-offset: 8px; border-radius: 30px; background: transparent !important; }
 .lb-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .lb-tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(58px, 7vw, 84px), 1fr)); gap: 10px;
-  background: #fffdf8; border: 3px solid #ecd5bc; border-radius: 24px; padding: 14px; max-height: 62vh; overflow-y: auto; }
+  background: #fffdf8; border: 3px solid #ecd5bc; border-radius: 24px; padding: 14px; max-height: 50vh; overflow-y: auto; }
 .tray-stk { aspect-ratio: 1; padding: 6px; border: 0; background: #fff4e2; border-radius: 16px; cursor: grab; }
 .tray-stk:active { transform: scale(.94); }
 .tray-stk.locked { background: #f3ece3; cursor: default; }
@@ -646,3 +646,6 @@ body {
   .lb-tray { grid-template-columns: repeat(6, 1fr); padding: 10px; gap: 6px; }
   .pill-box { width: 30px; }
 }
+.lb-colors { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.swatch { width: clamp(40px, 5vw, 54px); aspect-ratio: 1; border-radius: 50%; background: var(--c); border: 4px solid #fff; box-shadow: 0 0 0 2px #e3cdb2, 0 3px 6px #6b442022; cursor: pointer; }
+.swatch.on { box-shadow: 0 0 0 4px #3d2b1f, 0 3px 6px #6b442022; transform: scale(1.1); }

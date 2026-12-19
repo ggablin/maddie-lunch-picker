@@ -81,18 +81,30 @@
     return s ? `<svg class="stk" viewBox="-10 -10 120 120" aria-hidden="true"><g class="stk-o">${s.art}</g>${s.art}</svg>` : '';
   };
 
-  // Her lunchbox. Stickers sit on top as HTML, positioned in percent so it works at any size.
-  const LUNCHBOX = `<svg class="lbox-art" viewBox="0 0 320 260" aria-hidden="true">
-    <path d="M112 66V44a24 24 0 0 1 24-24h48a24 24 0 0 1 24 24v22" fill="none" stroke="#2f6db3" stroke-width="16" stroke-linecap="round"/>
-    <rect x="18" y="58" width="284" height="190" rx="32" fill="#58a6ee" stroke="#2f6db3" stroke-width="7"/>
-    <path d="M18 116h284" stroke="#2f6db3" stroke-width="6"/><path d="M50 58h220a32 32 0 0 1 32 32v26H18V90a32 32 0 0 1 32-32z" fill="#7cbaf3"/>
-    <path d="M18 116h284" stroke="#2f6db3" stroke-width="6"/>
-    <rect x="18" y="58" width="284" height="190" rx="32" fill="none" stroke="#2f6db3" stroke-width="7"/>
-    <rect x="140" y="100" width="40" height="34" rx="9" fill="#ffd34d" stroke="#c99a12" stroke-width="5"/>
+  // Her lunchbox, in the color she picks. Stickers sit on top as HTML, positioned in percent so it works at any size.
+  // [body, lid, outline, latch, latch outline]
+  const LUNCHBOX_COLORS = {
+    purple: ['#a27be8', '#bb9cf1', '#6a45b8', '#ffd34d', '#c99a12'],
+    pink: ['#f58ac0', '#f8a8d0', '#c4508a', '#ffd34d', '#c99a12'],
+    blue: ['#58a6ee', '#7cbaf3', '#2f6db3', '#ffd34d', '#c99a12'],
+    green: ['#5cc27a', '#80d49a', '#2f8a4c', '#ffd34d', '#c99a12'],
+    orange: ['#f79f4a', '#f9b875', '#c2681c', '#fff3c4', '#c99a12'],
+    yellow: ['#f6cf47', '#f9de7c', '#b88f12', '#ff8c5a', '#c2581c'],
+  };
+  const lunchboxSVG = (color = 'purple') => {
+    const [body, lid, line, latch, latchLine] = LUNCHBOX_COLORS[color] || LUNCHBOX_COLORS.purple;
+    return `<svg class="lbox-art" viewBox="0 0 320 260" aria-hidden="true">
+    <path d="M112 66V44a24 24 0 0 1 24-24h48a24 24 0 0 1 24 24v22" fill="none" stroke="${line}" stroke-width="16" stroke-linecap="round"/>
+    <rect x="18" y="58" width="284" height="190" rx="32" fill="${body}"/>
+    <path d="M50 58h220a32 32 0 0 1 32 32v26H18V90a32 32 0 0 1 32-32z" fill="${lid}"/>
+    <path d="M18 116h284" stroke="${line}" stroke-width="6"/>
+    <rect x="18" y="58" width="284" height="190" rx="32" fill="none" stroke="${line}" stroke-width="7"/>
+    <rect x="140" y="100" width="40" height="34" rx="9" fill="${latch}" stroke="${latchLine}" stroke-width="5"/>
     <path d="M44 140q-6 40 4 84" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".3" fill="none"/>
   </svg>`;
-  const lunchboxHTML = (items = [], cls = '') => `<div class="lbox ${cls}">${LUNCHBOX}${items.map((it, k) =>
+  };
+  const lunchboxHTML = (items = [], cls = '', color) => `<div class="lbox ${cls}">${lunchboxSVG(color)}${items.map((it, k) =>
     `<div class="lb-stk" data-k="${k}" style="left:${it.x}%;top:${it.y}%;--r:${it.r}deg">${stickerSVG(it.i)}</div>`).join('')}</div>`;
 
-  Object.assign(window, { STICKERS, stickerSVG, lunchboxHTML });
+  Object.assign(window, { STICKERS, stickerSVG, lunchboxHTML, lunchboxSVG, LUNCHBOX_COLORS });
 })();

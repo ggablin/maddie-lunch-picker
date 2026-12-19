@@ -52,7 +52,7 @@ Maddie gets a short reading game before the menu starts and after each part of i
 
 Wrong taps wiggle; after two misses the answer glows, so she always finishes. Whenever TT talks, the matching words on screen light up one by one (read-along). A trick word earns a star each night she reads it right on the first try, up to 3; her stars are in **My words** on the welcome screen. Progress is saved in `learning.json` on the volume.
 
-**My lunchbox:** she starts with a TT sticker and unlocks a new one every time a word reaches 3 stars (28 stickers). On the My lunchbox screen she drags stickers onto her lunchbox, drags them around, taps to spin, and drags them off to peel them. Her decorated lunchbox is the "Pack my lunch" picture. Saved in `learning.json`.
+**My lunchbox:** she starts with a TT sticker and unlocks a new one every time a word reaches 3 stars (28 stickers). On the My lunchbox screen she drags stickers onto her lunchbox, drags them around, taps to spin, and drags them off to peel them. She can paint it one of six colors (purple to start). Her decorated lunchbox is the "Pack my lunch" picture. Saved in `learning.json`.
 
 In admin (**Reading**): turn challenges to every section, start and end only, or off; paste her class's trick-word list; see each word's stars and today's word.
 
@@ -65,6 +65,7 @@ In admin (**Reading**): turn challenges to every section, start and end only, or
 3. Set variables:
    - `ADMIN_PIN` (required on Railway; admin stays locked without it)
    - `ELEVENLABS_API_KEY` (TT's voice)
+   - `OPENAI_API_KEY` (optional): turns on the sparkle **Make a photo** button in admin, which creates a food photo for an item from its name (OpenAI `gpt-image-2.6-flare`, override with `OPENAI_IMAGE_MODEL`; capped at 25 photos a day).
    - Text messages via Twilio: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM=+1...` (your Twilio number), `NOTIFY_PHONES=+1...,+1...`. US numbers must be registered for texting (toll-free verification) before Twilio will deliver.
    - Email via Resend: `RESEND_API_KEY`, `NOTIFY_EMAILS=you@x.com,wife@y.com`, `NOTIFY_FROM="Lunch Counter <lunch@your-verified-domain>"`
    - and/or phone push via ntfy (free, no account): `NTFY_TOPIC=<long random string>`, then subscribe to that topic in the ntfy app on both phones.

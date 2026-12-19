@@ -259,6 +259,39 @@ function warmVoices() {
   return warming;
 }
 
+// ---------- photo maker (OpenAI images) ----------
+// Makes a food photo for a menu item from its name, in the style of the app's food art
+// (one serving, transparent background). Saved in uploads like a photo a parent took.
+const OPENAI_KEY = () => process.env.OPENAI_API_KEY || '';
+const OPENAI_IMAGE_MODEL = process.env.OPENAI_IMAGE_MODEL || 'gpt-image-2.6-flare';
+let photoCount = { day: '', n: 0 };
+async function makeFoodPhoto(name) {
+  if (!OPENAI_KEY()) throw new Error('Add OPENAI_API_KEY in Railway to make photos');
+  const day = todayISO();
+  if (photoCount.day !== day) photoCount = { day, n: 0 };
+  if (photoCount.n >= 25) throw new Error('That is enough photos for today. Try again tomorrow.');
+  const food = String(name).replace(/[^\w &',.()-]/g, '').trim().slice(0, 80);
+  if (!food) throw new Error('Give the item a name first');
+  const prompt = `A realistic, appetizing photo of ${food}, the way it looks in a kid's school lunch. One serving, centered, `
+    + 'the whole food fully in frame with space around it, soft natural studio light, gentle shadow. No plate or packaging '
+    + 'unless it is part of the food. No text, no hands, no people.';
+  const call = extra => fetch(`${process.env.OPENAI_BASE_URL || 'https://api.openai.com'}/v1/images/generations`, {
+    method: 'POST', signal: AbortSignal.timeout(180000),
+    headers: { Authorization: `Bearer ${OPENAI_KEY()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: OPENAI_IMAGE_MODEL, prompt: prompt + (extra.background ? ' Transparent background.' : ' Plain white background.'), size: '1024x1024', quality: 'medium', output_format: 'webp', n: 1, ...extra }),
+  });
+  let r = await call({ background: 'transparent' });
+  // If this model won't do transparent backgrounds, ask for a plain white one instead.
+  if (r.status === 400) { await r.text().catch(() => {}); r = await call({}); }
+  if (!r.ok) throw new Error(`OpenAI ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  const b64 = ((await r.json()).data || [])[0]?.b64_json;
+  if (!b64) throw new Error('OpenAI sent back no picture');
+  photoCount.n++;
+  const file = 'gen-' + crypto.randomBytes(8).toString('hex') + '.webp';
+  fs.writeFileSync(path.join(UPLOAD_DIR, file), Buffer.from(b64, 'base64'));
+  return '/uploads/' + file;
+}
+
 // ---------- school lunch from Nutrislice ----------
 // The district publishes menus on Nutrislice, which has a public JSON feed per week:
 //   https://<district>.api.nutrislice.com/menu/api/weeks/school/<school>/menu-type/<type>/YYYY/MM/DD/
@@ -354,13 +387,14 @@ function wordOfDay(L, words) {
   writeJson(LEARN_FILE, L);
   return word;
 }
+const LUNCHBOX_COLORS = ['purple', 'pink', 'blue', 'green', 'orange', 'yellow'];
 // Stickers for her lunchbox: one to start, plus one for every word with 3 stars.
 const stickersUnlocked = (L, words) => 1 + Object.values(starsMap(L, words)).filter(n => n >= 3).length;
 function learningPublic(menu) {
   const words = trickWords(menu), L = getLearning();
   return {
     challenges: ['all', 'ends', 'off'].includes(menu.challenges) ? menu.challenges : 'all', words, stars: starsMap(L, words), wordOfDay: wordOfDay(L, words),
-    stickers: stickersUnlocked(L, words), lunchbox: Array.isArray(L.lunchbox) ? L.lunchbox : [],
+    stickers: stickersUnlocked(L, words), lunchbox: Array.isArray(L.lunchbox) ? L.lunchbox : [], lunchboxColor: L.lunchboxColor || 'purple',
   };
 }
 
@@ -518,8 +552,9 @@ const server = http.createServer(async (req, res) => {
       L.lunchbox = (Array.isArray(body.items) ? body.items : []).slice(0, 60)
         .filter(it => it && Number.isInteger(it.i) && it.i >= 0 && it.i < max)
         .map(it => ({ i: it.i, x: Math.round(num(it.x, 0, 100) * 10) / 10, y: Math.round(num(it.y, 0, 100) * 10) / 10, r: Math.round(num(it.r, -180, 180)) }));
+      if (LUNCHBOX_COLORS.includes(body.color)) L.lunchboxColor = body.color;
       writeJson(LEARN_FILE, L);
-      return send(res, 200, { ok: true, lunchbox: L.lunchbox });
+      return send(res, 200, { ok: true, lunchbox: L.lunchbox, color: L.lunchboxColor || 'purple' });
     }
     if (p === '/api/learn' && req.method === 'POST') {
       const body = await readBody(req, 16 * 1024);
@@ -546,7 +581,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin/')) {
       if (!ADMIN_PIN) return send(res, 503, { error: 'Set the ADMIN_PIN variable to use admin' });
       if (!isAdmin(req)) return send(res, 401, { error: 'Wrong PIN' });
-      if (p === '/api/admin/menu' && req.method === 'GET') return send(res, 200, { menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date, today: todayISO(), voices: VOICES, tts: !!ELEVEN_KEY(), menuSync, defaultNutrislice: DEFAULT_NUTRISLICE, defaultTrickWords: TRICK_WORDS, learning: { ...learningPublic(getMenu()), detail: getLearning().words } });
+      if (p === '/api/admin/menu' && req.method === 'GET') return send(res, 200, { menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date, today: todayISO(), voices: VOICES, tts: !!ELEVEN_KEY(), menuSync, defaultNutrislice: DEFAULT_NUTRISLICE, defaultTrickWords: TRICK_WORDS, photoMaker: !!OPENAI_KEY(), learning: { ...learningPublic(getMenu()), detail: getLearning().words } });
       if (p === '/api/admin/menu-sync' && req.method === 'POST') { const r = await syncSchoolMenu(); warmVoices(); return send(res, 200, { ...r, menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date }); }
       if (p === '/api/admin/menu' && req.method === 'PUT') {
         const m = await readBody(req);
@@ -568,6 +603,11 @@ const server = http.createServer(async (req, res) => {
         const name = crypto.randomBytes(8).toString('hex') + '.' + (m[1] === 'jpeg' ? 'jpg' : m[1]);
         fs.writeFileSync(path.join(UPLOAD_DIR, name), Buffer.from(m[2], 'base64'));
         return send(res, 200, { url: '/uploads/' + name });
+      }
+      if (p === '/api/admin/make-photo' && req.method === 'POST') {
+        const { name } = await readBody(req, 4 * 1024);
+        try { return send(res, 200, { url: await makeFoodPhoto(name || '') }); }
+        catch (e) { console.warn('Photo maker:', e.message); return send(res, 400, { error: e.message }); }
       }
       if (p === '/api/admin/test-notify' && req.method === 'POST') {
         const results = await notify('Lunch Picker test', 'Test message from the lunch picker. If you see this, notifications work.');

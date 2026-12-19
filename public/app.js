@@ -635,7 +635,7 @@
             <div class="parade">${parade}</div>
             <div class="go"><button class="big pulse" id="start">Let's go!</button>
               ${lr.words.length && lr.challenges !== 'off' ? `<div class="pills"><button class="pill" id="mywords">${ICON.star}<span>My words</span><b>${starCount}</b></button>
-                <button class="pill" id="mylunchbox"><span class="pill-box">${lunchboxHTML([], 'tiny')}</span><span>My lunchbox</span><b>${lr.stickers || 1}</b></button></div>` : ''}</div>
+                <button class="pill" id="mylunchbox"><span class="pill-box">${lunchboxHTML([], 'tiny', lr.lunchboxColor)}</span><span>My lunchbox</span><b>${lr.stickers || 1}</b></button></div>` : ''}</div>
           </div>`,
       });
       let starting = false;
@@ -711,7 +711,7 @@
       });
       // The "Pack my lunch" card gets the big red X, matching the No button she just pressed.
       // "Pack my lunch" shows her own lunchbox, stickers and all.
-      const last = app.querySelector('.card:last-child .art'); if (last) last.innerHTML = lunchboxHTML(learn().lunchbox || [], 'on-card');
+      const last = app.querySelector('.card:last-child .art'); if (last) last.innerHTML = lunchboxHTML(learn().lunchbox || [], 'on-card', learn().lunchboxColor);
     },
 
     main(dir) {
@@ -816,26 +816,27 @@
     // Her lunchbox: drag stickers from the tray onto it, drag them around, tap to spin, drag off to remove.
     lunchbox(dir) {
       const lr = learn(), have = Math.min(lr.stickers || 1, STICKERS.length);
-      let items = (lr.lunchbox || []).map(it => ({ ...it }));
+      let items = (lr.lunchbox || []).map(it => ({ ...it })), color = lr.lunchboxColor || 'purple';
       const toNext = lr.words.length ? Math.min(...lr.words.filter(w => (lr.stars[w] || 0) < 3).map(w => 3 - (lr.stars[w] || 0)).concat([99])) : 99;
       frame({
         title: 'My lunchbox', speak: line('lunchboxQ'), dir, nudge: false,
         body: `<div class="lunchbox-screen">
-            <div class="lb-stage">${lunchboxHTML(items, 'lb-big')}</div>
+            <div class="lb-stage">${lunchboxHTML(items, 'lb-big', color)}</div>
             <div class="lb-side">
+              <div class="lb-colors">${Object.keys(LUNCHBOX_COLORS).map(c => `<button class="swatch${c === color ? ' on' : ''}" data-c="${c}" style="--c:${LUNCHBOX_COLORS[c][0]}" aria-label="${c}"></button>`).join('')}</div>
+              <p class="lb-hint">${have >= STICKERS.length ? 'You have every sticker!' : `Get 3 stars on a word for a new sticker!${toNext < 99 ? ` <b>${toNext} more ${toNext === 1 ? 'star' : 'stars'}</b> to go.` : ''}`}</p>
               <div class="lb-tray">${STICKERS.map((s, i) => i < have
                 ? `<button class="tray-stk" data-i="${i}" aria-label="sticker">${stickerSVG(i)}</button>`
                 : `<div class="tray-stk locked" aria-hidden="true">${stickerSVG(i)}</div>`).join('')}</div>
-              <p class="lb-hint">${have >= STICKERS.length ? 'You have every sticker!' : `Get 3 stars on a word for a new sticker!${toNext < 99 ? ` <b>${toNext} more ${toNext === 1 ? 'star' : 'stars'}</b> to go.` : ''}`}</p>
             </div>
           </div>`,
       });
       const box = app.querySelector('.lb-stage .lbox');
       let saveT = null;
       const save = () => {
-        menu.learning.lunchbox = items;
+        menu.learning.lunchbox = items; menu.learning.lunchboxColor = color;
         clearTimeout(saveT);
-        saveT = setTimeout(() => fetch('api/lunchbox', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) }).catch(() => {}), 500);
+        saveT = setTimeout(() => fetch('api/lunchbox', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items, color }) }).catch(() => {}), 500);
       };
       const draw = () => {
         box.querySelectorAll('.lb-stk').forEach(n => n.remove());
@@ -884,6 +885,13 @@
           }, () => { items[k].r = ((items[k].r + 30 + 180) % 360) - 180; sfx.tap(); draw(); save(); });
         });
       }
+      // Paint the lunchbox: tap a color.
+      app.querySelectorAll('.swatch').forEach(b => b.onclick = () => {
+        color = b.dataset.c; sfx.tap(); ttDo('jump');
+        box.querySelector('.lbox-art').outerHTML = lunchboxSVG(color);
+        app.querySelectorAll('.swatch').forEach(x => x.classList.toggle('on', x === b));
+        save();
+      });
       app.querySelectorAll('.tray-stk:not(.locked)').forEach(t => {
         t.style.touchAction = 'none';
         t.addEventListener('pointerdown', e => {
