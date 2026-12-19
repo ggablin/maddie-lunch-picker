@@ -83,15 +83,30 @@
   const isSparkly = i => i % 5 === 4;
 
   // Sparkly extras: a rainbow shine that sweeps across the drawing, and little stars that twinkle around it.
+  // Holographic glitter, like a real prism sticker: a rainbow that drifts across (as if she tilted it),
+  // a silvery rainbow border, two layers of multicolor glitter flecks, and a white glint sweeping over.
   const SHINE = `<defs>
+    <linearGradient id="stk-rainbow" x1="0" y1="0" x2=".6" y2=".6" spreadMethod="reflect">
+      <stop offset="0" stop-color="#ff5f8f"/><stop offset=".17" stop-color="#ffb347"/><stop offset=".33" stop-color="#fff05a"/>
+      <stop offset=".5" stop-color="#6cf08a"/><stop offset=".67" stop-color="#4fd6ff"/><stop offset=".83" stop-color="#7a7bff"/><stop offset="1" stop-color="#d77bff"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="0 0; 1.2 1.2" dur="5s" repeatCount="indefinite"/>
+    </linearGradient>
+    <linearGradient id="stk-silver" x1="0" y1="0" x2=".5" y2=".5" spreadMethod="reflect">
+      <stop offset="0" stop-color="#f4f6fb"/><stop offset=".2" stop-color="#ffd9ef"/><stop offset=".4" stop-color="#e9f7ff"/>
+      <stop offset=".6" stop-color="#d6f5df"/><stop offset=".8" stop-color="#fff3c9"/><stop offset="1" stop-color="#e7dcff"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="0 0; 1 1" dur="5s" repeatCount="indefinite"/>
+    </linearGradient>
     <linearGradient id="stk-holo" x1="0" y1="0" x2="1" y2="1">
-      <stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".42" stop-color="#ffb3e1" stop-opacity=".85"/>
-      <stop offset=".5" stop-color="#fff" stop-opacity="1"/><stop offset=".58" stop-color="#a8e4ff" stop-opacity=".85"/>
-      <stop offset=".7" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".38" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset=".62" stop-color="#fff" stop-opacity="0"/>
       <animateTransform attributeName="gradientTransform" type="translate" values="-1 -1; 1 1" dur="2.4s" repeatCount="indefinite"/>
     </linearGradient>
-    <pattern id="stk-glitter" width="9" height="9" patternUnits="userSpaceOnUse">
-      <circle cx="2" cy="2" r="1.1" fill="#fff" opacity=".9"/><circle cx="6.5" cy="5.5" r=".8" fill="#fff6c2" opacity=".9"/><circle cx="3.5" cy="7.5" r=".6" fill="#ffd6f0"/>
+    <pattern id="stk-glitter" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(23)">
+      <circle cx="1.5" cy="2" r="1.1" fill="#fff"/><rect x="6" y="1" width="1.8" height="1.8" fill="#bff3ff" transform="rotate(30 7 2)"/>
+      <circle cx="9.3" cy="6.2" r=".9" fill="#fff6b0"/><rect x="3" y="6" width="1.5" height="1.5" fill="#ffc2e6" transform="rotate(15 3.7 6.7)"/>
+      <circle cx="7" cy="9.5" r=".7" fill="#fff"/><circle cx="1" cy="9" r=".6" fill="#d9c9ff"/>
+    </pattern>
+    <pattern id="stk-glitter2" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-17)">
+      <circle cx="2.2" cy="1.4" r=".55" fill="#fff"/><circle cx="5.5" cy="4.6" r=".45" fill="#fff"/><circle cx="1.3" cy="5.8" r=".4" fill="#c6f1ff"/>
     </pattern></defs>`;
   // Each star sits in its own group so the twinkle animation doesn't undo its position.
   const TWINKLE = d => `<g transform="translate(${d})"><path d="M0-13C1.5-3 3-1.5 13 0 3 1.5 1.5 3 0 13-1.5 3-3 1.5-13 0-3-1.5-1.5-3 0-13z"/></g>`;
@@ -104,8 +119,11 @@
     const s = STICKERS[i];
     if (!s) return '';
     const sparkle = isSparkly(i);
-    return `<svg class="stk${sparkle ? ' sparkly' : ''}" viewBox="-10 -10 120 120" aria-hidden="true">${sparkle ? SHINE : ''}<g class="stk-o">${s.art}</g>${s.art}`
-      + (sparkle ? `<g class="stk-d">${s.art}</g><g class="stk-g">${s.art}</g>${twinkles}` : '') + '</svg>';
+    if (!sparkle) return `<svg class="stk" viewBox="-10 -10 120 120" aria-hidden="true"><g class="stk-o">${s.art}</g>${s.art}</svg>`;
+    // Layers, bottom to top: silvery border, glitter on the border, the drawing, rainbow sheen,
+    // two layers of glitter flecks, the sweeping glint, and the twinkling stars.
+    return `<svg class="stk sparkly" viewBox="-10 -10 120 120" aria-hidden="true">${SHINE}<g class="stk-o">${s.art}</g><g class="stk-ob">${s.art}</g>`
+      + `${s.art}<g class="stk-r">${s.art}</g><g class="stk-d">${s.art}</g><g class="stk-d2">${s.art}</g><g class="stk-g">${s.art}</g>${twinkles}</svg>`;
   };
 
   // Her lunchbox, in the color she picks. Stickers sit on top as HTML, positioned in percent so it works at any size.
