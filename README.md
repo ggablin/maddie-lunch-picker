@@ -46,9 +46,9 @@ Oakview's menu comes from the district's Nutrislice site. Its public JSON feed, 
 Maddie gets a short reading game before the menu starts and after each part of it (school lunch, lunch, fruit, treat, snack):
 
 - **Today's word / Find the word:** TT says one of her kindergarten trick words and she finds it among 3-4 word tiles.
-- **Match them up:** tap a word, then its picture, for the foods in that section.
+- **Match them up:** drag each word onto its picture (tapping a word, then its picture, works too).
 - **Which one says it?:** TT says a food and she finds its name with no pictures.
-- **Fill in the words:** TT reads "My snack is Funyuns." or "I have Funyuns for my snack." and she fills two missing trick words from two tiles, then TT reads it back.
+- **Fill in the words:** TT reads "My snack is Funyuns." or "I have Funyuns for my snack." and she drags two missing trick words into the blanks (or taps them in order), then TT reads it back.
 
 Wrong taps wiggle; after two misses the answer glows, so she always finishes. Whenever TT talks, the matching words on screen light up one by one (read-along). A trick word earns a star each night she reads it right on the first try, up to 3; her stars are in **My words** on the welcome screen. Progress is saved in `learning.json` on the volume.
 

@@ -36,7 +36,6 @@
     no: () => tone([392, 330], 0.1, 'triangle'),
     back: () => tone([500, 380], 0.06),
     gulp: () => tone([300, 220, 520], 0.06, 'square'),
-    roar: () => tone([180, 160, 140, 120], 0.07, 'sawtooth'),
     win: () => tone([523, 659, 784, 1047, 784, 1047], 0.1, 'triangle'),
   };
 
@@ -52,7 +51,24 @@
     if (audio.state === 'suspended') audio.resume();
     return audio;
   };
-  document.addEventListener('pointerdown', () => { try { ensureCtx(); } catch (e) {} }, { capture: true });
+  // Browsers (iPads especially) keep sound off until her first tap, and a touch only counts once the finger
+  // lifts. Until then TT holds what he wants to say, and plays it the moment she taps anywhere.
+  let unlocked = false, pendingSpeech = [];
+  try { unlocked = ensureCtx().state === 'running'; } catch (e) {}
+  function unlockAudio(e) {
+    if (unlocked) return;
+    try {
+      const ctx = ensureCtx();
+      const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0);   // a silent blip opens iOS audio
+    } catch (e) {}
+    unlocked = true;
+    if (current === 'welcome') { const b = app.querySelector('.tt-hero .bubble'); if (b && !b.hidden) ttSay(line('helloBubble')); }
+    const held = pendingSpeech; pendingSpeech = [];
+    // If that first tap was a button (like Let's go!), the next screen talks instead.
+    const onButton = e && e.target && e.target.closest && e.target.closest('button');
+    if (held.length && !onButton) say(held);
+  }
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, unlockAudio, { capture: true }));
 
   const clips = new Map();
   function clip(text) {
@@ -85,7 +101,7 @@
       u.rate = 0.95; u.pitch = 1.1;
       u.onend = u.onerror = done;
       speechSynthesis.speak(u);
-      setTimeout(done, 6000);
+      setTimeout(done, Math.max(6000, text.split(/\s+/).length * 700));   // safety net if onend never fires
     });
   }
 
@@ -102,7 +118,7 @@
   // Move to the next screen only after TT finishes his sentence, so he isn't cut off mid-word.
   // Waits at least minMs (for the tap animation) and at most maxMs (so a slow clip can't stall her).
   // Skipped if she has already left this screen (for example, tapped Back).
-  function afterSpeech(fn, minMs = 1200, maxMs = 7000) {
+  function afterSpeech(fn, minMs = 1200, maxMs = 16000) {
     const screen = screenGen;
     const wait = ms => new Promise(r => setTimeout(r, ms));
     Promise.race([Promise.all([wait(minMs), speechDone()]), wait(maxMs)])
@@ -111,6 +127,7 @@
   // say('text') or say(['phrase', 'phrase']). queue:true waits for what is already playing.
   function say(parts, { queue: wait = false } = {}) {
     if (!menu || !menu.readAloud) return;
+    if (!unlocked) { pendingSpeech = (wait ? pendingSpeech : []).concat(parts).filter(Boolean); return; }
     if (!wait) stopSpeech();
     queue.push(...[].concat(parts).filter(Boolean));
     pump();
@@ -168,11 +185,19 @@
     t.classList.remove(move); void t.offsetWidth; t.classList.add(move);
     later(() => t.classList.remove(move), 1200);
   }
+  // Slide a bubble sideways if it would poke off either edge of the screen.
+  function fitBubble(b) {
+    b.style.animation = 'none'; b.style.marginRight = '';
+    const r = b.getBoundingClientRect(), pad = 10;
+    const shift = r.left < pad ? pad - r.left : r.right > innerWidth - pad ? innerWidth - pad - r.right : 0;
+    if (shift) b.style.marginRight = `${-shift}px`;
+    void b.offsetWidth; b.style.animation = '';
+  }
   function ttSay(line, { speak = false, ms = Math.max(2600, line.length * 75) } = {}) {   // longer lines stay up longer
     const t = ttEl(); if (!t) return;
     const b = t.querySelector('.bubble');
     b.dataset.read = line; b.innerHTML = wordsHTML(line); b.hidden = false;
-    b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
+    fitBubble(b);
     clearTimeout(b._h); b._h = setTimeout(() => { b.hidden = true; }, ms);
     if (speak) say(line, { queue: true });
   }
@@ -254,7 +279,7 @@
     document.getElementById('back').onclick = onBack || goBack;
     document.getElementById('hear').onclick = () => { sfx.tap(); say(speak); ttDo('wave'); };
     const c = app.querySelector('.tt-corner');
-    if (c) c.onclick = () => { sfx.roar(); ttDo('jump'); ttSay(rand(L().giggle), { speak: true }); };
+    if (c) c.onclick = () => { ttDo('jump'); ttSay(rand(L().giggle), { speak: true }); };
     say(speak);
     // If she gets distracted, TT gently reminds her what to do.
     // The clock restarts whenever she taps, so TT never talks over her while she's busy.
@@ -416,6 +441,44 @@
     });
   }
 
+  // Drag a tile with her finger and drop it on a target. A copy follows the finger; the target under it
+  // lights up. onDrop(target) returns true if it was right; otherwise the copy slides back home.
+  // A tap without dragging is left to the tile's normal click handler.
+  function makeDraggable(el, { targets, onDrop }) {
+    el.style.touchAction = 'none';
+    el.addEventListener('pointerdown', e => {
+      if (el.classList.contains('done') || el.classList.contains('used')) return;
+      const sx = e.clientX, sy = e.clientY, home = el.getBoundingClientRect();
+      let ghost = null, over = null;
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      const hit = (x, y) => targets().find(t => { const b = t.getBoundingClientRect(); return x >= b.left - 12 && x <= b.right + 12 && y >= b.top - 12 && y <= b.bottom + 12; });
+      const move = ev => {
+        if (!ghost) {
+          if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 10) return;
+          ghost = el.cloneNode(true);
+          ghost.classList.add('ghost'); ghost.classList.remove('sel', 'hint', 'shake');
+          Object.assign(ghost.style, { left: home.left + 'px', top: home.top + 'px', width: home.width + 'px', height: home.height + 'px' });
+          document.body.appendChild(ghost);
+          el.classList.add('lifted'); sfx.tap();
+        }
+        ghost.style.transform = `translate(${ev.clientX - sx}px, ${ev.clientY - sy}px) scale(1.06) rotate(-2deg)`;
+        const t = hit(ev.clientX, ev.clientY);
+        if (t !== over) { if (over) over.classList.remove('drop-over'); over = t; if (over) over.classList.add('drop-over'); }
+      };
+      const up = () => {
+        el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+        if (!ghost) return;   // just a tap
+        el._dragged = true; setTimeout(() => { el._dragged = false; }, 80);   // swallow the click that follows a drag
+        if (over) over.classList.remove('drop-over');
+        el.classList.remove('lifted');
+        if (over && onDrop(over)) { ghost.remove(); return; }
+        ghost.style.transition = 'transform .25s ease'; ghost.style.transform = 'translate(0, 0)';
+        setTimeout(() => ghost.remove(), 260);
+      };
+      el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+  }
+
   const CH = {
     word(ctx, next) {
       const lr = learn();
@@ -450,31 +513,40 @@
       let sel = null, matched = 0, misses = 0;
       const all = [...app.querySelectorAll('.mt')];
       const partner = el => all.find(x => x.dataset.side !== el.dataset.side && x.dataset.id === el.dataset.id);
-      all.forEach(el => el.onclick = () => {
-        if (el.classList.contains('done')) return;
-        // Nothing picked yet, or another tile on the same side: (re)select this one.
-        if (!sel || sel.dataset.side === el.dataset.side) {
-          all.forEach(x => x.classList.remove('sel', 'hint'));
-          sel = el; el.classList.add('sel'); sfx.tap();
-          if (misses >= 2) partner(el).classList.add('hint');
-          return;
-        }
-        if (sel.dataset.id === el.dataset.id) {
-          [sel, el].forEach(x => { x.classList.remove('sel', 'hint'); x.classList.add('done', 'c' + matched); });
-          sel = null; matched++; sfx.yes();
-          const it = set.find(i => i.id === el.dataset.id);
-          say(it.name);
+      // Try a word against a picture. Returns true when they match.
+      function pair(w, p) {
+        all.forEach(x => x.classList.remove('sel', 'hint')); sel = null;
+        if (w.dataset.id === p.dataset.id) {
+          [w, p].forEach(x => x.classList.add('done', 'c' + matched));
+          matched++; sfx.yes();
+          say(set.find(i => i.id === w.dataset.id).name);
           if (matched === set.length) {
             const d = line('matchDone');
             say(d, { queue: true }); later(() => { ttDo('jump'); ttSay(d); }, 600);
             finish([], next);
           }
-        } else {
-          misses++; sfx.no(); ttDo('tilt');
-          el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
-          all.forEach(x => x.classList.remove('sel', 'hint')); sel = null;
-          const a = line('tryAgain'); say(a); ttSay(a);
+          return true;
         }
+        misses++; sfx.no(); ttDo('tilt');
+        p.classList.remove('shake'); void p.offsetWidth; p.classList.add('shake');
+        if (misses >= 2) partner(w).classList.add('hint');   // show where this word goes
+        const a = line('tryAgain'); say(a); ttSay(a);
+        return false;
+      }
+      all.forEach(el => {
+        if (el.dataset.side === 'w') makeDraggable(el, { targets: () => all.filter(x => x.dataset.side === 'p' && !x.classList.contains('done')), onDrop: p => pair(el, p) });
+        el.onclick = () => {
+          if (el._dragged || el.classList.contains('done')) return;
+          // Nothing picked yet, or another tile on the same side: (re)select this one.
+          if (!sel || sel.dataset.side === el.dataset.side) {
+            all.forEach(x => x.classList.remove('sel', 'hint'));
+            sel = el; el.classList.add('sel'); sfx.tap();
+            if (misses >= 2) partner(el).classList.add('hint');
+            return;
+          }
+          const [w, p] = sel.dataset.side === 'w' ? [sel, el] : [el, sel];
+          pair(w, p);
+        };
       });
     },
 
@@ -495,31 +567,38 @@
         </div>`);
       prefetch([...blanks.map(i => sayTok(toks[i].v)), text, line('readIt')]);
       const slots = [...app.querySelectorAll('.slot')], tiles = [...app.querySelectorAll('.tile')];
-      const results = [];
-      let pos = 0, misses = 0;
-      tiles.forEach(el => el.onclick = () => {
-        if (pos >= blanks.length || el.classList.contains('used')) return;
-        const want = toks[blanks[pos]];
+      const results = [], misses = {};
+      // Put a word tile into a blank. Returns true when it belongs there.
+      function place(el, slot) {
+        if (el.classList.contains('used') || slot.classList.contains('filled')) return false;
+        const i = +slot.dataset.i, want = toks[i];
         if (el.dataset.v === want.v) {
-          const slot = slots[pos];
           slot.textContent = want.v; slot.classList.add('filled');
-          el.classList.add('used'); tiles.forEach(t => t.classList.remove('hint'));
+          el.classList.add('used'); tiles.forEach(t => t.classList.remove('hint')); slots.forEach(sl => sl.classList.remove('hint'));
           sfx.tap(); say(sayTok(want.v));
-          results.push({ word: trickOf(want.v), firstTry: misses === 0 });
-          pos++; misses = 0;
-          if (pos === blanks.length) {
+          results.push({ word: trickOf(want.v), firstTry: !misses[i] });
+          if (slots.every(sl => sl.classList.contains('filled'))) {
             sfx.yes(); ttDo('jump');
             const r = line('readIt'); ttSay(r);
             say([r, text], { queue: true });
             app.querySelector('.slots').classList.add('built');
             finish(results, next);
           }
-        } else {
-          misses++; sfx.no();
-          el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
-          say(sayTok(el.dataset.v));   // hear what she tapped
-          if (misses >= 2) { const good = tiles.find(t => !t.classList.contains('used') && t.dataset.v === want.v); if (good) good.classList.add('hint'); }
+          return true;
         }
+        misses[i] = (misses[i] || 0) + 1; sfx.no();
+        el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+        say(sayTok(el.dataset.v));   // hear what she tried
+        if (misses[i] >= 2) {
+          const good = tiles.find(t => !t.classList.contains('used') && t.dataset.v === want.v);
+          if (good) { good.classList.add('hint'); slot.classList.add('hint'); }
+        }
+        return false;
+      }
+      const open = () => slots.filter(sl => !sl.classList.contains('filled'));
+      tiles.forEach(el => {
+        makeDraggable(el, { targets: open, onDrop: slot => place(el, slot) });
+        el.onclick = () => { if (!el._dragged && open().length) place(el, open()[0]); };   // a tap fills the next blank
       });
     },
   };
@@ -537,7 +616,7 @@
         speak: [line('hello'), line('letsPick')],
         body: `<div class="welcome">
             <div class="sign" id="sign"><h2>Hi ${esc(menu.kidName)}!</h2><p>Let's pick your lunch for ${esc(when)}!</p></div>
-            ${ttHTML('tt-hero wave', esc(line('helloBubble')))}
+            ${ttHTML('tt-hero wave', esc(unlocked ? line('helloBubble') : (menu.wiseguy ? 'Ay, tap me!' : 'Tap me!')))}
             <div class="parade">${parade}</div>
             <div class="go"><button class="big pulse" id="start">Let's go!</button>
               ${lr.words.length && lr.challenges !== 'off' ? `<button class="pill" id="mywords">${ICON.star}<span>My words</span><b>${starCount}</b></button>` : ''}</div>
@@ -558,7 +637,7 @@
       };
       const mw = document.getElementById('mywords');
       if (mw) mw.onclick = () => { sfx.tap(); go('words'); };
-      ttEl().onclick = () => { sfx.roar(); ttDo('jump'); ttSay(rand(L().giggle), { speak: true }); };
+      ttEl().onclick = () => { ttDo('jump'); ttSay(rand(L().giggle), { speak: true }); };
       // Parent door: press and hold the sign for 2 seconds to open the menu editor (not in the public demo).
       const sign = document.getElementById('sign');
       let hold;
