@@ -272,7 +272,7 @@ const parseNutrislice = url => {
 // Shorter names read better to a 5-year-old (and to TT).
 const cleanName = n => n.replace(/\b(Enriched|Homemade|Classic American|Fresh|Seasoned)\b/gi, '').replace(/\s+/g, ' ').trim();
 const ART_GUESS = [[/pizza|cruncher/i, 'pizza'], [/burger/i, 'burger'], [/taco/i, 'tacos'], [/nugget|tender|popcorn chicken/i, 'nuggets'],
-  [/hot ?dog/i, 'hotdog'], [/hoagie|sandwich|wrap/i, 'turkey'], [/mac/i, 'mac'], [/grilled cheese/i, 'grilledcheese'], [/pasta|spaghetti|alfredo|ziti|meatball|lasagna/i, 'pasta']];
+  [/hot ?dog/i, 'hotdog'], [/hoagie|sandwich|wrap|\bsub\b/i, 'turkey'], [/mac/i, 'mac'], [/grilled cheese/i, 'grilledcheese'], [/pasta|spaghetti|alfredo|ziti|meatball|lasagna/i, 'pasta']];
 const guessArt = n => (ART_GUESS.find(([re]) => re.test(n)) || [null, 'tray'])[1];
 let menuSync = { at: null, ok: null, detail: 'Not synced yet' };
 

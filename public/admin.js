@@ -45,7 +45,10 @@
     render(); loadOrders(); setDirty(false);
   }
 
-  const artSelect = (val) => `<select data-f="art">${ART_KEYS.map(k => `<option value="${k}" ${k === val ? 'selected' : ''}>${k}</option>`).join('')}</select>`;
+  // The built-in drawing shown only when an item has no photo. Labeled so it isn't mistaken for a menu item.
+  const ART_NAMES = { tray: 'Lunch tray', turkey: 'Sandwich', pbj: 'PB&J', mac: 'Mac & cheese', grilledcheese: 'Grilled cheese', hotdog: 'Hot dog' };
+  const artName = k => ART_NAMES[k] || k.charAt(0).toUpperCase() + k.slice(1);
+  const artSelect = (val) => `<label class="artpick"><span>Picture if no photo</span><select data-f="art">${ART_KEYS.map(k => `<option value="${k}" ${k === val ? 'selected' : ''}>${esc(artName(k))}</option>`).join('')}</select></label>`;
   const thumb = item => `<div class="thumb" data-f="photo" title="Tap to use a photo">${item && (item.image || item.art) ? artFor(item) : ''}</div>`;
 
   // ---------- photo upload: shrink on the device first so uploads stay small ----------
