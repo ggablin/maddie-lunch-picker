@@ -389,7 +389,11 @@ function wordOfDay(L, words) {
 }
 const LUNCHBOX_COLORS = ['purple', 'pink', 'blue', 'green', 'orange', 'yellow'];
 // Stickers for her lunchbox: one to start, plus one for every word with 3 stars.
-const stickersUnlocked = (L, words) => 1 + Object.values(starsMap(L, words)).filter(n => n >= 3).length;
+// Parents can also gift stickers (admin > Reading). She starts with a gift of 3 so she can try decorating
+// right away; the next one she earns by reading is the 5th, the first sparkly sticker.
+const STARTER_GIFT = 3;
+const giftStickers = L => (Number.isInteger(L.bonusStickers) ? L.bonusStickers : STARTER_GIFT);
+const stickersUnlocked = (L, words) => 1 + giftStickers(L) + Object.values(starsMap(L, words)).filter(n => n >= 3).length;
 function learningPublic(menu) {
   const words = trickWords(menu), L = getLearning();
   return {
@@ -581,7 +585,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin/')) {
       if (!ADMIN_PIN) return send(res, 503, { error: 'Set the ADMIN_PIN variable to use admin' });
       if (!isAdmin(req)) return send(res, 401, { error: 'Wrong PIN' });
-      if (p === '/api/admin/menu' && req.method === 'GET') return send(res, 200, { menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date, today: todayISO(), voices: VOICES, tts: !!ELEVEN_KEY(), menuSync, defaultNutrislice: DEFAULT_NUTRISLICE, defaultTrickWords: TRICK_WORDS, photoMaker: !!OPENAI_KEY(), learning: { ...learningPublic(getMenu()), detail: getLearning().words } });
+      if (p === '/api/admin/menu' && req.method === 'GET') return send(res, 200, { menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date, today: todayISO(), voices: VOICES, tts: !!ELEVEN_KEY(), menuSync, defaultNutrislice: DEFAULT_NUTRISLICE, defaultTrickWords: TRICK_WORDS, photoMaker: !!OPENAI_KEY(), learning: { ...learningPublic(getMenu()), detail: getLearning().words, gift: giftStickers(getLearning()) } });
       if (p === '/api/admin/menu-sync' && req.method === 'POST') { const r = await syncSchoolMenu(); warmVoices(); return send(res, 200, { ...r, menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date }); }
       if (p === '/api/admin/menu' && req.method === 'PUT') {
         const m = await readBody(req);
@@ -603,6 +607,12 @@ const server = http.createServer(async (req, res) => {
         const name = crypto.randomBytes(8).toString('hex') + '.' + (m[1] === 'jpeg' ? 'jpg' : m[1]);
         fs.writeFileSync(path.join(UPLOAD_DIR, name), Buffer.from(m[2], 'base64'));
         return send(res, 200, { url: '/uploads/' + name });
+      }
+      if (p === '/api/admin/gift-stickers' && req.method === 'POST') {
+        const { count } = await readBody(req, 1024);
+        if (!Number.isInteger(count) || count < 0 || count > 40) return send(res, 400, { error: 'Pick a number from 0 to 40' });
+        const L = getLearning(); L.bonusStickers = count; writeJson(LEARN_FILE, L);
+        return send(res, 200, { gift: count, stickers: stickersUnlocked(L, trickWords(getMenu())) });
       }
       if (p === '/api/admin/make-photo' && req.method === 'POST') {
         const { name } = await readBody(req, 4 * 1024);
