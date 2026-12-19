@@ -652,7 +652,13 @@ body {
 
 /* Sparkly stickers: a rainbow shine sweeps across, and little stars twinkle around the edge. */
 .stk-g * { fill: url(#stk-holo) !important; stroke: none !important; }
-.stk-d * { fill: url(#stk-glitter) !important; stroke: none !important; }
+.stk-d * { fill: url(#stk-glitter) !important; stroke: none !important; opacity: .9 !important; }
+.stk-d2 * { fill: url(#stk-glitter2) !important; stroke: none !important; opacity: .8 !important; }
+/* Rainbow sheen over the drawing's own colors */
+.stk-r * { fill: url(#stk-rainbow) !important; stroke: none !important; opacity: .34 !important; }
+/* Holographic border: silvery rainbow with glitter, instead of plain white */
+.stk.sparkly .stk-o * { fill: url(#stk-silver) !important; stroke: url(#stk-silver) !important; }
+.stk-ob * { fill: url(#stk-glitter) !important; stroke: url(#stk-glitter) !important; stroke-width: 18px !important; stroke-linejoin: round !important; stroke-linecap: round !important; opacity: 1 !important; }
 .stk .twk path { fill: #fff; stroke: #f6c23e; stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: twinkle 1.8s ease-in-out infinite; }
 .stk .twk g:nth-child(2) path { animation-delay: .45s; } .stk .twk g:nth-child(3) path { animation-delay: .9s; } .stk .twk g:nth-child(4) path { animation-delay: 1.35s; }
 @keyframes twinkle { 0%, 100% { transform: scale(.2) rotate(0deg); opacity: 0; } 45% { transform: scale(1.15) rotate(45deg); opacity: 1; } }
