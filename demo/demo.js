@@ -39,20 +39,22 @@
     const words = window.TTLINES.TRICK_WORDS, d = days();
     const stars = Object.fromEntries(words.map(w => [w, Math.min(3, (d[w] || []).length)]));
     const open = words.filter(w => stars[w] < 3);
-    return { challenges: 'all', words, stars, wordOfDay: (open.length ? open : words)[new Date().getDate() % (open.length || words.length)] };
+    return { challenges: 'all', words, stars, wordOfDay: (open.length ? open : words)[new Date().getDate() % (open.length || words.length)],
+      stickers: 1 + Object.values(stars).filter(n => n >= 3).length, lunchbox: JSON.parse(localStorage.getItem('demoLunchbox') || '[]') };
   }
   async function learn(req) {
     const { results = [] } = await req.json(), d = days(), before = learning().stars;
     for (const r of results) if (r.firstTry && !(d[r.word] = d[r.word] || []).includes(today())) d[r.word].push(today());
     localStorage.setItem('demoReading', JSON.stringify(d));
     const stars = learning().stars;
-    return { stars, gained: Object.keys(stars).filter(w => stars[w] > before[w]) };
+    return { stars, gained: Object.keys(stars).filter(w => stars[w] > before[w]), stickers: learning().stickers };
   }
 
   window.fetch = (input, init) => {
     const path = new URL(typeof input === 'string' ? input : input.url, location.href).pathname;
     if (path.endsWith('/api/menu')) return menu().then(m => json(m));
     if (path.endsWith('/api/order')) return Promise.resolve(json({ ok: true, demo: true }));
+    if (path.endsWith('/api/lunchbox')) return new Request(input, init).json().then(b => { localStorage.setItem('demoLunchbox', JSON.stringify(b.items || [])); return json({ ok: true }); });
     if (path.endsWith('/api/learn')) return learn(new Request(input, init)).then(j => json(j));
     if (path.endsWith('/api/tts')) return Promise.resolve(json({ error: 'No voice server in the demo' }, 404));
     return realFetch(input, init);

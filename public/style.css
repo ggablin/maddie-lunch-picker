@@ -606,3 +606,43 @@ body {
 .nowrap { white-space: nowrap; display: inline-flex; align-items: flex-end; }
 .nowrap .mini { margin-right: .15em; }
 .slots .nowrap .dot { margin-left: 0; }
+
+/* ---------- My lunchbox ---------- */
+.lbox { position: relative; aspect-ratio: 320 / 260; }
+.lbox .lbox-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lb-stk { position: absolute; width: 20%; aspect-ratio: 1; transform: translate(-50%, -50%) rotate(var(--r, 0deg)); }
+.lb-stk svg, .tray-stk svg, .stk-ghost svg { width: 100%; height: 100%; display: block; }
+.stk { overflow: visible; filter: drop-shadow(0 2px 2px rgba(70, 45, 20, .35)); }
+.stk-o * { fill: #fff !important; stroke: #fff !important; stroke-width: 18px !important; stroke-linejoin: round !important; stroke-linecap: round !important; opacity: 1 !important; }
+.art > .lbox.on-card { position: absolute; inset: 0; margin: auto; height: 86%; width: auto; max-width: 94%; }
+.lbox.on-card .lb-stk { filter: none; }
+
+.lunchbox-screen { width: 100%; max-width: 1150px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(16px, 3vw, 40px); align-items: center; }
+.lb-stage { display: flex; justify-content: center; }
+.lb-stage .lbox.lb-big { width: min(100%, calc(66vh * 320 / 260)); }
+.lb-stage .lb-stk { cursor: grab; }
+.lbox.drop-over { outline: 6px dashed #366fba; outline-offset: 8px; border-radius: 30px; background: transparent !important; }
+.lb-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.lb-tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(58px, 7vw, 84px), 1fr)); gap: 10px;
+  background: #fffdf8; border: 3px solid #ecd5bc; border-radius: 24px; padding: 14px; max-height: 62vh; overflow-y: auto; }
+.tray-stk { aspect-ratio: 1; padding: 6px; border: 0; background: #fff4e2; border-radius: 16px; cursor: grab; }
+.tray-stk:active { transform: scale(.94); }
+.tray-stk.locked { background: #f3ece3; cursor: default; }
+.tray-stk.locked svg { filter: brightness(0) opacity(.13); }
+.lb-hint { margin: 0; text-align: center; font-weight: 600; font-size: clamp(18px, 2.2vw, 24px); color: #825835; }
+.stk-ghost { position: fixed; z-index: 40; pointer-events: none; transform: translate(-50%, -50%) scale(1.1) rotate(-6deg); }
+.lifted { opacity: .3; }
+
+.pills { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.pill-box { display: inline-block; width: 40px; }
+.pill-box .lbox { width: 100%; }
+
+@media (orientation: portrait) {
+  .lunchbox-screen { grid-template-columns: 1fr; }
+  .lb-stage .lbox.lb-big { width: min(92%, calc(44vh * 320 / 260)); }
+  .lb-tray { max-height: 28vh; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+}
+@media (max-width: 600px) {
+  .lb-tray { grid-template-columns: repeat(6, 1fr); padding: 10px; gap: 6px; }
+  .pill-box { width: 30px; }
+}

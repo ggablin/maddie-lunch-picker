@@ -52,6 +52,8 @@ Maddie gets a short reading game before the menu starts and after each part of i
 
 Wrong taps wiggle; after two misses the answer glows, so she always finishes. Whenever TT talks, the matching words on screen light up one by one (read-along). A trick word earns a star each night she reads it right on the first try, up to 3; her stars are in **My words** on the welcome screen. Progress is saved in `learning.json` on the volume.
 
+**My lunchbox:** she starts with a TT sticker and unlocks a new one every time a word reaches 3 stars (28 stickers). On the My lunchbox screen she drags stickers onto her lunchbox, drags them around, taps to spin, and drags them off to peel them. Her decorated lunchbox is the "Pack my lunch" picture. Saved in `learning.json`.
+
 In admin (**Reading**): turn challenges to every section, start and end only, or off; paste her class's trick-word list; see each word's stars and today's word.
 
 ## TT's pronunciation
