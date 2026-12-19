@@ -116,6 +116,9 @@
           <textarea id="trickWords" spellcheck="false" autocapitalize="off"></textarea></label>
         <button id="trick-reset" class="ghost">Use the kindergarten list</button>
         <p class="hint">A word earns a star each night she reads it right on the first try, up to 3 stars.</p>
+        <div class="settings"><label>Gift stickers (on top of the ones she earns) <input type="number" id="gift" min="0" max="40" step="1" style="max-width:110px"></label>
+          <button id="gift-save" class="ghost">Give</button></div>
+        <p class="hint" id="gift-out"></p>
         <table><thead><tr><th>Word</th><th>Stars</th><th>Right first try</th><th>Last seen</th></tr></thead><tbody id="progress"></tbody></table>
       </section>
       <section>

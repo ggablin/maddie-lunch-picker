@@ -181,7 +181,17 @@
   // ---------- reading ----------
   let learning = null, defaultTrick = [];
   const trickList = () => (menu.trickWords && menu.trickWords.length ? menu.trickWords : defaultTrick);
+  // Gift stickers: saved right away (separate from the menu Save button).
+  $('gift-save').onclick = async () => {
+    const count = Number($('gift').value);
+    try {
+      const r = await api('/api/admin/gift-stickers', { method: 'POST', body: JSON.stringify({ count }) });
+      learning.gift = r.gift; $('gift-out').textContent = `Done. She has ${r.stickers} stickers unlocked.`;
+    } catch (e) { $('gift-out').textContent = e.message; }
+  };
   function renderReading() {
+    $('gift').value = learning && Number.isInteger(learning.gift) ? learning.gift : 3;
+    if (learning && learning.stickers) $('gift-out').textContent = `She has ${learning.stickers} stickers unlocked (TT, gifts, and one per word with 3 stars).`;
     $('challenges').value = menu.challenges || 'all';
     $('trickWords').value = trickList().join(' ');
     $('wod').textContent = learning && learning.wordOfDay ? `Today's word: "${learning.wordOfDay}"` : '';
