@@ -405,7 +405,11 @@
         if (r.ok) {
           const j = await r.json(); gained = j.gained || [];
           if (j.stars) menu.learning.stars = j.stars;
-          if (j.stickers > (menu.learning.stickers || 1)) { ch.stickers += j.stickers - (menu.learning.stickers || 1); newSticker = true; menu.learning.stickers = j.stickers; }
+          if (j.stickers > (menu.learning.stickers || 1)) {
+            ch.stickers += j.stickers - (menu.learning.stickers || 1); newSticker = isSparkly(j.stickers - 1) ? 'sparkly' : true;
+            if (newSticker === 'sparkly') ch.sparkly = true;
+            menu.learning.stickers = j.stickers;
+          }
         }
       } catch (e) { /* stars are a bonus; never block the order */ }
     }
@@ -415,7 +419,8 @@
     afterSpeech(() => {
       sfx.win(); starBurst(); ttDo('jump');
       // Third star on a word unlocks a sticker for her lunchbox.
-      const s = line(newSticker ? 'stickerNew' : 'newStar'); say(s); ttSay(s);
+      const s = line(newSticker === 'sparkly' ? 'stickerSparkly' : newSticker ? 'stickerNew' : 'newStar'); say(s); ttSay(s);
+      if (newSticker === 'sparkly') { confetti(); sfx.win(); }
       afterSpeech(next, 1500);
     }, 400);
   }
@@ -800,7 +805,7 @@
             <div class="stamp">ORDER PLACED</div>
             <h2>Great job, ${esc(menu.kidName)}!</h2>
             <p>${esc(line('done2'))}</p>
-            ${ch.stickers ? `<div class="got-stars">${ICON.star}<span>New sticker for your lunchbox!</span></div>` : ''}
+            ${ch.stickers ? `<div class="got-stars${ch.sparkly ? ' sparkly-chip' : ''}">${ICON.star}<span>${ch.sparkly ? 'New SPARKLY sticker for your lunchbox!' : 'New sticker for your lunchbox!'}</span></div>` : ''}
             ${ch.gained ? `<div class="got-stars">${ICON.star}<span>+${ch.gained} new ${ch.gained === 1 ? 'star' : 'stars'} tonight!</span></div>` : ''}
           </div>
           <div class="done-go"><button class="big" id="home">All done</button></div>
@@ -827,7 +832,7 @@
               <p class="lb-hint">${have >= STICKERS.length ? 'You have every sticker!' : `Get 3 stars on a word for a new sticker!${toNext < 99 ? ` <b>${toNext} more ${toNext === 1 ? 'star' : 'stars'}</b> to go.` : ''}`}</p>
               <div class="lb-tray">${STICKERS.map((s, i) => i < have
                 ? `<button class="tray-stk" data-i="${i}" aria-label="sticker">${stickerSVG(i)}</button>`
-                : `<div class="tray-stk locked" aria-hidden="true">${stickerSVG(i)}</div>`).join('')}</div>
+                : `<div class="tray-stk locked${isSparkly(i) ? ' secret' : ''}" aria-hidden="true">${stickerSVG(i)}${isSparkly(i) ? twinkleSVG : ''}</div>`).join('')}</div>
             </div>
           </div>`,
       });
