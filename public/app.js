@@ -353,7 +353,7 @@
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const small = () => innerWidth < 600;
   const learn = () => menu.learning || { challenges: 'off', words: [], stars: {} };
-  let ch = { done: new Set(), used: new Set(), last: null, gained: 0 };
+  let ch = { done: new Set(), used: new Set(), last: null, gained: 0, stickers: 0 };
   // Which games fit each section, in order of preference. The same game won't run twice in a row.
   const CH_PLAN = { start: ['word'], school: ['word'], main: ['match', 'find'], fruit: ['find', 'match'], treat: ['word', 'match'], snack: ['sentence', 'word'] };
   const CH_OK = {
@@ -398,11 +398,15 @@
   // Send results, celebrate any new star, then move on once TT is done talking.
   async function finish(results, next) {
     const screen = screenGen;
-    let gained = [];
+    let gained = [], newSticker = false;
     if (results.length) {
       try {
         const r = await fetch('api/learn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ results }) });
-        if (r.ok) { const j = await r.json(); gained = j.gained || []; if (j.stars) menu.learning.stars = j.stars; }
+        if (r.ok) {
+          const j = await r.json(); gained = j.gained || [];
+          if (j.stars) menu.learning.stars = j.stars;
+          if (j.stickers > (menu.learning.stickers || 1)) { ch.stickers += j.stickers - (menu.learning.stickers || 1); newSticker = true; menu.learning.stickers = j.stickers; }
+        }
       } catch (e) { /* stars are a bonus; never block the order */ }
     }
     if (screen !== screenGen) return;
@@ -410,7 +414,8 @@
     ch.gained += gained.length;
     afterSpeech(() => {
       sfx.win(); starBurst(); ttDo('jump');
-      const s = line('newStar'); say(s); ttSay(s);
+      // Third star on a word unlocks a sticker for her lunchbox.
+      const s = line(newSticker ? 'stickerNew' : 'newStar'); say(s); ttSay(s);
       afterSpeech(next, 1500);
     }, 400);
   }
@@ -617,7 +622,7 @@
   const SCREENS = {
     welcome() {
       pick = {}; stack = ['welcome']; current = 'welcome';
-      ch = { done: new Set(), used: new Set(), last: null, gained: 0 };
+      ch = { done: new Set(), used: new Set(), last: null, gained: 0, stickers: 0 };
       const lr = learn(), starCount = lr.words.reduce((n, w) => n + ((lr.stars || {})[w] || 0), 0);
       const when = menu.forLabel;
       const parade = ['tacos', 'apple', 'goldfish', 'pbj', 'strawberries'].map(k => `<span>${ART[k]}</span>`).join('');
@@ -629,7 +634,8 @@
             ${ttHTML('tt-hero wave', esc(unlocked ? line('helloBubble') : (menu.wiseguy ? 'Ay, tap me!' : 'Tap me!')))}
             <div class="parade">${parade}</div>
             <div class="go"><button class="big pulse" id="start">Let's go!</button>
-              ${lr.words.length && lr.challenges !== 'off' ? `<button class="pill" id="mywords">${ICON.star}<span>My words</span><b>${starCount}</b></button>` : ''}</div>
+              ${lr.words.length && lr.challenges !== 'off' ? `<div class="pills"><button class="pill" id="mywords">${ICON.star}<span>My words</span><b>${starCount}</b></button>
+                <button class="pill" id="mylunchbox"><span class="pill-box">${lunchboxHTML([], 'tiny')}</span><span>My lunchbox</span><b>${lr.stickers || 1}</b></button></div>` : ''}</div>
           </div>`,
       });
       let starting = false;
@@ -647,6 +653,8 @@
       };
       const mw = document.getElementById('mywords');
       if (mw) mw.onclick = () => { sfx.tap(); go('words'); };
+      const mlb = document.getElementById('mylunchbox');
+      if (mlb) mlb.onclick = () => { sfx.tap(); go('lunchbox'); };
       ttEl().onclick = () => { ttDo('jump'); ttSay(rand(L().giggle), { speak: true }); };
       // Parent door: press and hold the sign for 2 seconds to open the menu editor (not in the public demo).
       const sign = document.getElementById('sign');
@@ -702,7 +710,8 @@
         },
       });
       // The "Pack my lunch" card gets the big red X, matching the No button she just pressed.
-      const last = app.querySelector('.card:last-child .art'); if (last) last.innerHTML = `<div class="pack-x">${ICON.x}</div>`;
+      // "Pack my lunch" shows her own lunchbox, stickers and all.
+      const last = app.querySelector('.card:last-child .art'); if (last) last.innerHTML = lunchboxHTML(learn().lunchbox || [], 'on-card');
     },
 
     main(dir) {
@@ -791,6 +800,7 @@
             <div class="stamp">ORDER PLACED</div>
             <h2>Great job, ${esc(menu.kidName)}!</h2>
             <p>${esc(line('done2'))}</p>
+            ${ch.stickers ? `<div class="got-stars">${ICON.star}<span>New sticker for your lunchbox!</span></div>` : ''}
             ${ch.gained ? `<div class="got-stars">${ICON.star}<span>+${ch.gained} new ${ch.gained === 1 ? 'star' : 'stars'} tonight!</span></div>` : ''}
           </div>
           <div class="done-go"><button class="big" id="home">All done</button></div>
@@ -801,6 +811,93 @@
       sfx.win(); confetti();
       document.getElementById('home').onclick = () => { sfx.tap(); start(); };
       later(start, 25000);
+    },
+
+    // Her lunchbox: drag stickers from the tray onto it, drag them around, tap to spin, drag off to remove.
+    lunchbox(dir) {
+      const lr = learn(), have = Math.min(lr.stickers || 1, STICKERS.length);
+      let items = (lr.lunchbox || []).map(it => ({ ...it }));
+      const toNext = lr.words.length ? Math.min(...lr.words.filter(w => (lr.stars[w] || 0) < 3).map(w => 3 - (lr.stars[w] || 0)).concat([99])) : 99;
+      frame({
+        title: 'My lunchbox', speak: line('lunchboxQ'), dir, nudge: false,
+        body: `<div class="lunchbox-screen">
+            <div class="lb-stage">${lunchboxHTML(items, 'lb-big')}</div>
+            <div class="lb-side">
+              <div class="lb-tray">${STICKERS.map((s, i) => i < have
+                ? `<button class="tray-stk" data-i="${i}" aria-label="sticker">${stickerSVG(i)}</button>`
+                : `<div class="tray-stk locked" aria-hidden="true">${stickerSVG(i)}</div>`).join('')}</div>
+              <p class="lb-hint">${have >= STICKERS.length ? 'You have every sticker!' : `Get 3 stars on a word for a new sticker!${toNext < 99 ? ` <b>${toNext} more ${toNext === 1 ? 'star' : 'stars'}</b> to go.` : ''}`}</p>
+            </div>
+          </div>`,
+      });
+      const box = app.querySelector('.lb-stage .lbox');
+      let saveT = null;
+      const save = () => {
+        menu.learning.lunchbox = items;
+        clearTimeout(saveT);
+        saveT = setTimeout(() => fetch('api/lunchbox', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) }).catch(() => {}), 500);
+      };
+      const draw = () => {
+        box.querySelectorAll('.lb-stk').forEach(n => n.remove());
+        box.insertAdjacentHTML('beforeend', items.map((it, k) => `<div class="lb-stk" data-k="${k}" style="left:${it.x}%;top:${it.y}%;--r:${it.r}deg">${stickerSVG(it.i)}</div>`).join(''));
+        box.querySelectorAll('.lb-stk').forEach(wire);
+      };
+      // Where a finger is, in percent of the lunchbox (null if it's off the lunchbox).
+      const spot = (x, y) => {
+        const b = box.getBoundingClientRect(), px = (x - b.left) / b.width * 100, py = (y - b.top) / b.height * 100;
+        return px >= 2 && px <= 98 && py >= 8 && py <= 98 ? { x: Math.round(px * 10) / 10, y: Math.round(py * 10) / 10 } : null;
+      };
+      // Shared finger tracking: a ghost sticker follows the finger; onEnd gets where it was let go.
+      function track(e, el, onEnd, onTap) {
+        const sx = e.clientX, sy = e.clientY, r = el.getBoundingClientRect();
+        let ghost = null;
+        try { el.setPointerCapture(e.pointerId); } catch (err) {}
+        const move = ev => {
+          if (!ghost) {
+            if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 8) return;
+            ghost = document.createElement('div'); ghost.className = 'stk-ghost'; ghost.innerHTML = el.querySelector('svg').outerHTML;
+            const size = Math.max(r.width, box.getBoundingClientRect().width * 0.2);
+            Object.assign(ghost.style, { width: size + 'px', height: size + 'px' });
+            document.body.appendChild(ghost); el.classList.add('lifted');
+          }
+          ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px';
+          box.classList.toggle('drop-over', !!spot(ev.clientX, ev.clientY));
+        };
+        const up = ev => {
+          el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+          box.classList.remove('drop-over'); el.classList.remove('lifted');
+          if (!ghost) return onTap && onTap();
+          ghost.remove();
+          onEnd(spot(ev.clientX, ev.clientY));
+        };
+        el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+      }
+      // A sticker already on the lunchbox: drag to move, drag off to peel it off, tap to spin it.
+      function wire(n) {
+        n.style.touchAction = 'none';
+        n.addEventListener('pointerdown', e => {
+          const k = +n.dataset.k;
+          track(e, n, at => {
+            if (at) { items[k].x = at.x; items[k].y = at.y; sfx.tap(); }
+            else { items.splice(k, 1); sfx.back(); }
+            draw(); save();
+          }, () => { items[k].r = ((items[k].r + 30 + 180) % 360) - 180; sfx.tap(); draw(); save(); });
+        });
+      }
+      app.querySelectorAll('.tray-stk:not(.locked)').forEach(t => {
+        t.style.touchAction = 'none';
+        t.addEventListener('pointerdown', e => {
+          const i = +t.dataset.i;
+          // Dragging from the tray puts a new copy wherever she lets go; a tap drops one in a random spot.
+          const add = at => {
+            if (!at || items.length >= 60) return;
+            items.push({ i, x: at.x, y: at.y, r: Math.round(Math.random() * 30 - 15) });
+            sfx.yes(); ttDo('jump'); draw(); save();
+          };
+          track(e, t, add, () => add({ x: 20 + Math.random() * 60, y: 35 + Math.random() * 50 }));
+        });
+      });
+      draw();
     },
 
     // Her word book: every trick word with up to 3 stars. Tap a word to hear TT say it.

@@ -45,6 +45,8 @@
       matchDone: 'You matched them all!',
       newStar: ['You earned a star!', 'A new star for your word book!'],
       myWords: 'Look at all your words! Tap one to hear it.',
+      lunchboxQ: 'Decorate your lunchbox! Drag the stickers onto it.',
+      stickerNew: 'Three stars! You unlocked a new sticker for your lunchbox!',
     },
     // Most entries are lists: TT picks one at random each time, so he doesn't repeat himself.
     wiseguy: {
@@ -111,6 +113,8 @@
       matchDone: ['All matched up. Very nice.', "Every one matched. You're good at this."],
       newStar: ['You earned a star, kid!', "A gold star! Don't let it go to your head."],
       myWords: ["Look at all these words. You're a big shot now.", 'Your word collection. Very impressive. Tap one.'],
+      lunchboxQ: ["Your lunchbox. Make it look good, kid. Drag the stickers on.", 'Every boss needs a nice lunchbox. Drag some stickers on there.'],
+      stickerNew: ['Three stars! You got yourself a new sticker. Go decorate that lunchbox.', "Three stars! That's a new sticker for the lunchbox. You earned it."],
     },
   };
 

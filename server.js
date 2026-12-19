@@ -354,9 +354,14 @@ function wordOfDay(L, words) {
   writeJson(LEARN_FILE, L);
   return word;
 }
+// Stickers for her lunchbox: one to start, plus one for every word with 3 stars.
+const stickersUnlocked = (L, words) => 1 + Object.values(starsMap(L, words)).filter(n => n >= 3).length;
 function learningPublic(menu) {
   const words = trickWords(menu), L = getLearning();
-  return { challenges: ['all', 'ends', 'off'].includes(menu.challenges) ? menu.challenges : 'all', words, stars: starsMap(L, words), wordOfDay: wordOfDay(L, words) };
+  return {
+    challenges: ['all', 'ends', 'off'].includes(menu.challenges) ? menu.challenges : 'all', words, stars: starsMap(L, words), wordOfDay: wordOfDay(L, words),
+    stickers: stickersUnlocked(L, words), lunchbox: Array.isArray(L.lunchbox) ? L.lunchbox : [],
+  };
 }
 
 // ---------- http helpers ----------
@@ -505,6 +510,17 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Reading challenge results. Only words on her trick-word list count.
+    // Her decorated lunchbox: [{ i: sticker number, x, y: percent across/down the lunchbox, r: tilt in degrees }]
+    if (p === '/api/lunchbox' && req.method === 'PUT') {
+      const body = await readBody(req, 32 * 1024);
+      const L = getLearning(), max = stickersUnlocked(L, trickWords(getMenu()));
+      const num = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v) || 0));
+      L.lunchbox = (Array.isArray(body.items) ? body.items : []).slice(0, 60)
+        .filter(it => it && Number.isInteger(it.i) && it.i >= 0 && it.i < max)
+        .map(it => ({ i: it.i, x: Math.round(num(it.x, 0, 100) * 10) / 10, y: Math.round(num(it.y, 0, 100) * 10) / 10, r: Math.round(num(it.r, -180, 180)) }));
+      writeJson(LEARN_FILE, L);
+      return send(res, 200, { ok: true, lunchbox: L.lunchbox });
+    }
     if (p === '/api/learn' && req.method === 'POST') {
       const body = await readBody(req, 16 * 1024);
       const words = trickWords(getMenu()), L = getLearning(), day = todayISO();
@@ -517,7 +533,7 @@ const server = http.createServer(async (req, res) => {
       }
       writeJson(LEARN_FILE, L);
       const stars = starsMap(L, words);
-      return send(res, 200, { stars, gained: words.filter(w => stars[w] > before[w]) });
+      return send(res, 200, { stars, gained: words.filter(w => stars[w] > before[w]), stickers: stickersUnlocked(L, words) });
     }
     // Latest order for the next school day. Plain-text summary is ready for an Alexa skill or Shortcut later.
     if (p === '/api/order/next' && req.method === 'GET') {
