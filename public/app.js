@@ -623,6 +623,20 @@
     },
   };
 
+  // ---------- her stickers around the welcome and done screens ----------
+  // The stickers she put on her lunchbox (or, if it's empty, the ones she's unlocked), scattered around the
+  // edges behind everything. They float a little and never block a tap.
+  const DECO_SLOTS = [[4, 9, -12], [96, 8, 10], [3, 52, 8], [97, 50, -9], [5, 92, 7], [95, 91, -6], [30, 4, 6], [70, 96, -8]];
+  function stickerDeco() {
+    const lr = learn();
+    let picks = [...new Set((lr.lunchbox || []).map(it => it.i))];
+    if (!picks.length) picks = Array.from({ length: Math.min(lr.stickers || 1, STICKERS.length) }, (_, i) => i);
+    const slots = DECO_SLOTS.slice(0, innerWidth < 600 ? 4 : DECO_SLOTS.length);
+    // Repeat her stickers to fill the spots when she has only a few, but don't put the same one next to itself.
+    return `<div class="deco" aria-hidden="true">${slots.map(([x, y, r], k) =>
+      `<div class="deco-stk" style="left:${x}%;top:${y}%;--r:${r}deg;--d:${(k * 0.7) % 3}s">${stickerSVG(picks[k % picks.length])}</div>`).join('')}</div>`;
+  }
+
   // ---------- screens ----------
   const SCREENS = {
     welcome() {
@@ -634,7 +648,7 @@
       frame({
         title: '', back: false, corner: false, hear: false,
         speak: [line('hello'), line('letsPick')],
-        body: `<div class="welcome">
+        body: `${stickerDeco()}<div class="welcome">
             <div class="sign" id="sign"><h2>Hi ${esc(menu.kidName)}!</h2><p>Let's pick your lunch for ${esc(when)}!</p></div>
             ${ttHTML('tt-hero wave', esc(unlocked ? line('helloBubble') : (menu.wiseguy ? 'Ay, tap me!' : 'Tap me!')))}
             <div class="parade">${parade}</div>
@@ -800,7 +814,7 @@
       frame({
         title: '', back: false, corner: false, hear: false,
         speak: [line('done1'), line('done2'), line('doneBye')],
-        body: `<div class="done">
+        body: `${stickerDeco()}<div class="done">
           <div class="done-text">
             <div class="stamp">ORDER PLACED</div>
             <h2>Great job, ${esc(menu.kidName)}!</h2>
