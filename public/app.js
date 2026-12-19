@@ -444,14 +444,21 @@
   // Drag a tile with her finger and drop it on a target. A copy follows the finger; the target under it
   // lights up. onDrop(target) returns true if it was right; otherwise the copy slides back home.
   // A tap without dragging is left to the tile's normal click handler.
-  function makeDraggable(el, { targets, onDrop }) {
+  // slop: how far outside a target still counts. zone: drop anywhere inside it to use the nearest target.
+  function makeDraggable(el, { targets, onDrop, slop = 12, zone }) {
     el.style.touchAction = 'none';
     el.addEventListener('pointerdown', e => {
       if (el.classList.contains('done') || el.classList.contains('used')) return;
       const sx = e.clientX, sy = e.clientY, home = el.getBoundingClientRect();
       let ghost = null, over = null;
       try { el.setPointerCapture(e.pointerId); } catch (err) {}
-      const hit = (x, y) => targets().find(t => { const b = t.getBoundingClientRect(); return x >= b.left - 12 && x <= b.right + 12 && y >= b.top - 12 && y <= b.bottom + 12; });
+      const near = (b, x, y, pad) => x >= b.left - pad && x <= b.right + pad && y >= b.top - pad && y <= b.bottom + pad;
+      const dist = (t, x, y) => { const b = t.getBoundingClientRect(); return Math.hypot(x - (b.left + b.width / 2), y - (b.top + b.height / 2)); };
+      const hit = (x, y) => {
+        const z = zone && zone(), inZone = z && near(z.getBoundingClientRect(), x, y, slop);
+        const ts = targets().filter(t => inZone || near(t.getBoundingClientRect(), x, y, slop));
+        return ts.sort((a, b) => dist(a, x, y) - dist(b, x, y))[0];   // the closest one wins
+      };
       const move = ev => {
         if (!ghost) {
           if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 10) return;
@@ -558,11 +565,13 @@
       const sayTok = v => trickOf(v) || v;   // "My" is spoken from the "my" clip
       // Blank out two trick words (left to right); everything else is already written in.
       const blanks = shuffle(toks.map((t, i) => (trickOf(t.v) ? i : -1)).filter(i => i >= 0)).slice(0, 2).sort((a, b) => a - b);
-      const lineHTML = toks.map((t, i) => blanks.includes(i)
+      const pieces = toks.map((t, i) => blanks.includes(i)
         ? `<span class="slot w" data-i="${i}"></span>`
-        : `${t.food ? `<span class="mini">${artFor(t.food)}</span>` : ''}<span class="w">${esc(t.v)}</span>`).join(' ');
+        : t.food ? `<span class="nowrap"><span class="mini">${artFor(t.food)}</span><span class="w">${esc(t.v)}</span></span>` : `<span class="w">${esc(t.v)}</span>`);
+      // The period rides with the last word so it never wraps onto a line by itself.
+      const lineHTML = pieces.slice(0, -1).join(' ') + ` <span class="nowrap">${pieces[pieces.length - 1]}<span class="dot">.</span></span>`;
       chFrame('Fill in the words!', [line('sentenceQ'), text], `<div class="sentence">
-          <div class="slots" data-read="${esc(text)}">${lineHTML}<span class="dot">.</span></div>
+          <div class="slots" data-read="${esc(text)}">${lineHTML}</div>
           <div class="tiles words">${shuffle(blanks).map((i, k) => `<button class="tile" style="--i:${k}" data-v="${esc(toks[i].v)}">${esc(toks[i].v)}</button>`).join('')}</div>
         </div>`);
       prefetch([...blanks.map(i => sayTok(toks[i].v)), text, line('readIt')]);
@@ -597,7 +606,8 @@
       }
       const open = () => slots.filter(sl => !sl.classList.contains('filled'));
       tiles.forEach(el => {
-        makeDraggable(el, { targets: open, onDrop: slot => place(el, slot) });
+        // Dropping anywhere on the sentence counts; the nearest open blank gets the word.
+        makeDraggable(el, { targets: open, onDrop: slot => place(el, slot), slop: 40, zone: () => app.querySelector('.slots') });
         el.onclick = () => { if (!el._dragged && open().length) place(el, open()[0]); };   // a tap fills the next blank
       });
     },

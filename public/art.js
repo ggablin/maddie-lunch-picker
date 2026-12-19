@@ -144,7 +144,7 @@
     back: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>`,
     speaker: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>`,
     paw: `<svg viewBox="0 0 40 40"><ellipse cx="20" cy="27" rx="10" ry="8.5"/><circle cx="8" cy="16" r="4.6"/><circle cx="15.5" cy="9" r="4.6"/><circle cx="24.5" cy="9" r="4.6"/><circle cx="32" cy="16" r="4.6"/></svg>`,
-    none: `<svg viewBox="0 0 200 160"><circle cx="100" cy="80" r="50" fill="#eee" stroke="${INK}" stroke-width="5"/><path d="M66 114 L134 46" stroke="#e23b3b" stroke-width="10" stroke-linecap="round"/></svg>`,
+    none: `<svg viewBox="0 0 200 160"><circle cx="100" cy="82" r="56" fill="#fff" stroke="#dcc8b0" stroke-width="5"/><circle cx="100" cy="82" r="37" fill="#fbf5ec" stroke="#ecdcc8" stroke-width="3"/><g fill="none" stroke="#a3abb4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 30v24M30 30v24M38 30v24M22 54q8 10 16 0M30 60v70"/><path d="M170 60v70"/></g><ellipse cx="170" cy="44" rx="9" ry="16" fill="#c9d0d7" stroke="#a3abb4" stroke-width="4"/></svg>`,
   };
 
   // TT is drawn as a soft, golden-brown plush tiger, modeled after the real toy.
