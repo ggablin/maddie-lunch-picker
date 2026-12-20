@@ -164,6 +164,9 @@
   const wordsHTML = s => String(s).split(/\s+/).filter(Boolean).map(w => `<span class="w">${esc(w)}</span>`).join(' ');
   const readable = (s, tag = 'span', cls = '') => `<${tag} class="${cls}" data-read="${esc(s)}">${wordsHTML(s)}</${tag}>`;
   function readAlong(text, secs) {
+    app.classList.add('speaking');
+    clearTimeout(app._speaking);
+    app._speaking = later(() => app.classList.remove('speaking'), secs * 1000);
     app.querySelectorAll('[data-read]').forEach(el => { if (el.dataset.read === text) karaoke(el, secs); });
   }
   function karaoke(el, secs) {
@@ -268,6 +271,9 @@
   function frame({ title, speak, body, back = true, dir, corner = true, hear = true, onBack, nudge = true }) {
     timers.forEach(clearTimeout); timers = []; screenGen++;
     app.classList.toggle('with-tt', corner);
+    app.classList.toggle('study', body.includes('class="challenge'));
+    app.classList.toggle('packing', body.includes('class="bento'));
+    app.classList.remove('speaking');
     app.innerHTML = `
       <header class="bar">
         <button class="round ${back ? '' : 'hide'}" id="back" aria-label="Go back">${ICON.back}</button>
@@ -300,6 +306,7 @@
     SCREENS[name](dir);
   }
   function goBack() {
+    if (editing) { editing = false; current = 'summary'; SCREENS.summary('back'); return; }
     if (stack.length < 2) return;
     sfx.back();
     stack.pop();
@@ -307,10 +314,59 @@
     SCREENS[current]('back');
   }
 
-  // A list screen: tap one item, it pops and flies to TT, then we move on.
+  // The same compartments drive the progress strip and final editable lunchbox.
+  let editing = false, savedSnack = null;
+  const lid = () => lunchboxHTML(learn().lunchbox || [], 'book-lid', learn().lunchboxColor);
+  function compartments() {
+    const slots = [];
+    if (pick.buying) {
+      const take = pick.route === 'togo';
+      slots.push({ key: take ? 'togo' : 'school', tag: take ? 'On the Go' : 'School lunch', item: take ? pick.togo : menu.schoolLunch });
+    } else {
+      for (const [key, tag] of [['main','Lunch'],['fruit','Fruit'],['treat','Treat']]) {
+        if (menu[key + 's'].length) slots.push({ key, tag, item: pick[key] });
+      }
+    }
+    if (menu.snacks.length) slots.push({ key: 'snack', tag: 'Snack', item: pick.snack });
+    return slots;
+  }
+  function packBox(review, active) {
+    const slots = compartments();
+    const [color,,edge] = LUNCHBOX_COLORS[learn().lunchboxColor] || LUNCHBOX_COLORS.purple;
+    const tag = review ? 'button' : 'div';
+    return `<div class="bento ${review ? 'review' : 'strip'}" style="--case:${color};--edge:${edge};--count:${slots.length}" ${review ? '' : 'aria-hidden="true"'}>
+      <div class="cover">${lid()}</div>
+      <div class="wells">${slots.map(({key, tag: label, item}) => {
+        const skipped = key === 'treat' && pick.treat === null;
+        const name = item ? item.name : skipped ? 'No thanks' : '';
+        return `<${tag} class="well ${key === active ? 'waiting' : ''}" data-slot="${key}" ${review ? `aria-label="Change ${label}, ${esc(name)}"` : ''}>
+          ${review ? `<span class="well-label">${label}</span>` : ''}
+          <span class="art">${item ? artFor(item) : skipped ? ICON.none : '<span class="empty-slot">+</span>'}</span>
+          ${review ? readable(name,'span','well-name') : ''}
+        </${tag}>`;
+      }).join('')}</div></div>`;
+  }
+  function packChoice(key, item, from) {
+    const target = app.querySelector(`[data-slot="${key}"] .art`);
+    if (!target) return;
+    const dest = target.getBoundingClientRect();
+    const source = from.getBoundingClientRect();
+    target.innerHTML = item.none ? ICON.none : artFor(item);
+    target.parentElement.classList.remove('waiting');
+    if (item.none || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const slide = target.animate([
+      { transform: `translate(${source.left + source.width/2 - dest.left - dest.width/2}px,${source.top + source.height/2 - dest.top - dest.height/2}px) scale(2) rotate(-14deg)` },
+      { transform: 'translateY(-8px) scale(1.15)', offset: .8 },
+      { transform: 'none' }
+    ], {duration: 620, easing: 'ease-out'});
+    slide.onfinish = () => { if (target.isConnected) ttDo('jump'); };
+    if (Math.random() < .24) flyToTT(from);
+    else ttDo('hungry');
+  }
+
   function chooser({ key, items, title, speak, next, extra, dir, section = key, cat }) {
     const list = extra ? items.concat([extra]) : items;
-    frame({ title, speak, dir, body: `<div class="grid ${cols(list.length)}">${list.map(card).join('')}</div>` });
+    frame({ title, speak, dir, body: `<div class="grid ${cols(list.length)}">${list.map(card).join('')}</div>${key === 'togo' ? '' : packBox(false, key)}` });
     prefetch(list.map(i => i.name));
     let chosen = false;
     app.querySelectorAll('.card').forEach(el => el.onclick = () => {
@@ -321,14 +377,16 @@
       el.classList.add('picked');
       sfx.tap();
       pick[key] = item.none ? null : item;
+      if (key !== 'togo') packChoice(key, item, el.querySelector('.art'));
       // Queue the whole reaction now (the food's name, then TT's line) so we know when he's done.
       if (item.none) { const ok = line(item.lineKey || 'noThanks'); say([item.name, ok]); ttDo('nod'); ttSay(ok); }
       else {
         const yum = rand(L().yum);
         say([item.name, yum]);
-        flyToTT(el.querySelector('.art'));
+        if (key === 'togo') ttDo('nod');
         later(() => ttSay(yum), 500);
       }
+      if (editing) return afterSpeech(() => { editing = false; current = 'summary'; SCREENS.summary(); }, 850);
       afterSpeech(() => challengeThen(section, { section, items, picked: item.none ? null : item, cat }, () => next(item)), 1500);
     });
   }
@@ -336,8 +394,8 @@
   // Skip a step if every option in it has been switched off in admin.
   const flow = {
     afterSchool: () => menu.mains.length ? go('main') : flow.afterMain(),
-    afterMain: () => go(menu.fruits.length ? 'fruit' : menu.treats.length ? 'treat' : 'snack'),
-    afterFruit: () => go(menu.treats.length ? 'treat' : 'snack'),
+    afterMain: () => go(menu.fruits.length ? 'fruit' : menu.treats.length ? 'treat' : menu.snacks.length ? 'snack' : 'summary'),
+    afterFruit: () => go(menu.treats.length ? 'treat' : menu.snacks.length ? 'snack' : 'summary'),
     afterTreat: () => go(menu.snacks.length ? 'snack' : 'summary'),
   };
 
@@ -394,7 +452,7 @@
   // Back from a challenge returns to the menu screen she just finished (it won't ask again).
   const backToPick = () => { sfx.back(); stopSpeech(); SCREENS[current]('back'); };
   function chFrame(title, speak, body, kind = 'Reading') {
-    frame({ title, speak, onBack: backToPick, nudge: 'repeat', body: `<div class="challenge${kind === 'Math' ? ' math' : ''}"><div class="ch-badge">${ICON.star}<span>${kind} challenge</span></div>${body}</div>` });
+    frame({ title, speak, onBack: backToPick, nudge: 'repeat', body: `<div class="challenge${kind === 'Math' ? ' math' : ''}"><div class="ch-badge"><span class="reward-book">${ICON.book}</span>${ICON.star}<span>${kind} challenge</span></div>${body}</div>` });
   }
   // Her trick-word list spells "I" with a capital; everything else is lowercase.
   const trickOf = v => learn().words.find(w => w.toLowerCase() === String(v).toLowerCase());
@@ -411,6 +469,14 @@
     const s = document.createElement('div');
     s.className = 'star-pop'; s.innerHTML = ICON.star;
     document.body.appendChild(s);
+    const book = app.querySelector('.reward-book');
+    if (book) {
+      const b = book.getBoundingClientRect();
+      s.style.setProperty('--dx', (b.left+b.width/2-innerWidth/2)+'px');
+      s.style.setProperty('--dy', (b.top+b.height/2-innerHeight*.42)+'px');
+      s.classList.add('collect');
+      later(() => book.classList.add('earned'), 950);
+    }
     setTimeout(() => s.remove(), 1400);
   }
   // Send results, celebrate any new star, then move on once TT is done talking.
@@ -452,13 +518,18 @@
       if (over) return;
       if (isRight(el.dataset.v)) {
         over = true;
-        el.classList.add('right'); sfx.yes(); ttDo('jump');
+        el.classList.add('right');
+        // Only highlight the answer once she finds it.
+        el.dataset.read = target;
+        const label = el.querySelector(':scope > span:not(.tile-pic)') || el;
+        label.innerHTML = wordsHTML(target);
+        sfx.yes(); ttDo('jump');
         tiles.forEach(t => t !== el && t.classList.add('dim'));
         const yay = line('right');
         say([target, yay]); later(() => ttSay(yay), 400);
         finish(trick ? [{ word: trick, firstTry: misses === 0 }] : [], next);
       } else {
-        misses++; sfx.no(); ttDo('tilt');
+        misses++; sfx.no(); ttDo('encourage');
         el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
         const again = line('tryAgain');
         say([again, target]); ttSay(again);
@@ -543,7 +614,7 @@
       const set = (ctx.picked && ctx.items.includes(ctx.picked) ? [ctx.picked, ...others] : others).slice(0, 3);
       chFrame('Match them up!', line('matchQ'), `<div class="match">
           <div class="col">${shuffle(set).map(it => `<button class="mt mw" data-side="w" data-id="${esc(it.id)}">${readable(it.name)}</button>`).join('')}</div>
-          <div class="col">${shuffle(set).map(it => `<button class="mt mp" data-side="p" data-id="${esc(it.id)}" aria-label="picture"><span class="art">${artFor(it)}</span></button>`).join('')}</div>
+          <div class="col">${shuffle(set).map(it => `<button class="mt mp" data-side="p" data-id="${esc(it.id)}" aria-label="${esc(it.name)} picture"><span class="art">${artFor(it)}</span></button>`).join('')}</div>
         </div>`);
       prefetch(set.map(i => i.name));
       let sel = null, matched = 0, misses = 0;
@@ -554,6 +625,7 @@
         all.forEach(x => x.classList.remove('sel', 'hint')); sel = null;
         if (w.dataset.id === p.dataset.id) {
           [w, p].forEach(x => x.classList.add('done', 'c' + matched));
+          bookConnect(w, p, matched);
           matched++; sfx.yes();
           say(set.find(i => i.id === w.dataset.id).name);
           if (matched === set.length) {
@@ -563,7 +635,7 @@
           }
           return true;
         }
-        misses++; sfx.no(); ttDo('tilt');
+        misses++; sfx.no(); ttDo('encourage');
         p.classList.remove('shake'); void p.offsetWidth; p.classList.add('shake');
         if (misses >= 2) partner(w).classList.add('hint');   // show where this word goes
         const a = line('tryAgain'); say(a); ttSay(a);
@@ -668,7 +740,7 @@
         finish([{ skill, firstTry: misses === 0 }], next);
         return true;
       }
-      misses++; sfx.no(); ttDo('tilt');
+      misses++; sfx.no(); ttDo('encourage');
       el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
       const again = line('tryAgain');
       say([el.dataset.v, again]); ttSay(again);
@@ -805,7 +877,7 @@
     const lr = learn();
     let picks = [...new Set((lr.lunchbox || []).map(it => it.i))];
     if (!picks.length) picks = Array.from({ length: Math.min(lr.stickers || 1, STICKERS.length) }, (_, i) => i);
-    const slots = DECO_SLOTS.slice(0, innerWidth < 600 ? 4 : DECO_SLOTS.length);
+    const slots = DECO_SLOTS.slice(0, Math.min(innerWidth < 600 ? 4 : 8, picks.length));
     // Repeat her stickers to fill the spots when she has only a few, but don't put the same one next to itself.
     return `<div class="deco" aria-hidden="true">${slots.map(([x, y, r], k) =>
       `<div class="deco-stk" style="left:${x}%;top:${y}%;--r:${r}deg;--d:${(k * 0.7) % 3}s">${stickerSVG(picks[k % picks.length])}</div>`).join('')}</div>`;
@@ -814,7 +886,7 @@
   // ---------- screens ----------
   const SCREENS = {
     welcome() {
-      pick = {}; stack = ['welcome']; current = 'welcome';
+      editing = false; savedSnack = null; pick = {}; stack = ['welcome']; current = 'welcome';
       ch = { done: new Set(), used: new Set(), last: null, gained: 0, stickers: 0 };
       const lr = learn(), starCount = lr.words.reduce((n, w) => n + ((lr.stars || {})[w] || 0), 0);
       const when = menu.forLabel;
@@ -823,12 +895,12 @@
         title: '', back: false, corner: false, hear: false,
         speak: [line('hello'), line('letsPick')],
         body: `${stickerDeco()}<div class="welcome">
-            <div class="sign" id="sign"><h2>Hi ${esc(menu.kidName)}!</h2><p>Let's pick your lunch for ${esc(when)}!</p></div>
+            <div class="sign" id="sign"><span class="book-title">${esc(menu.kidName)}’s Sticker Book</span><h2>Hi ${esc(menu.kidName)}!</h2><p>Let's pick your lunch for ${esc(when)}!</p></div>
             ${ttHTML('tt-hero wave', esc(unlocked ? line('helloBubble') : (menu.wiseguy ? 'Ay, tap me!' : 'Tap me!')))}
             <div class="parade">${parade}</div>
             <div class="go"><button class="big pulse" id="start">Let's go!</button>
               ${lr.words.length && lr.challenges !== 'off' ? `<div class="pills"><button class="pill" id="mywords">${ICON.star}<span>My words</span><b>${starCount}</b></button>
-                <button class="pill" id="mylunchbox"><span class="pill-box">${lunchboxHTML([], 'tiny', lr.lunchboxColor)}</span><span>My lunchbox</span><b>${lr.stickers || 1}</b></button></div>` : ''}</div>
+                <button class="pill" id="mylunchbox"><span class="pill-box">${lunchboxHTML(lr.lunchbox || [], 'tiny', lr.lunchboxColor)}</span><span>My lunchbox</span><b>${lr.stickers || 1}</b></button></div>` : ''}</div>
           </div>`,
       });
       let starting = false;
@@ -842,7 +914,7 @@
           menu = fresh;
           if (changed) return SCREENS.welcome();
         }
-        challengeThen('start', { section: 'start' }, () => go(menu.schoolLunch ? 'school' : (menu.mains.length ? 'main' : 'snack')));
+        challengeThen('start', { section: 'start' }, () => menu.schoolLunch ? go('school') : flow.afterSchool());
       };
       const mw = document.getElementById('mywords');
       if (mw) mw.onclick = () => { sfx.tap(); go('words'); };
@@ -861,12 +933,13 @@
       frame({
         title: `School lunch ${esc(menu.forLabel)}`, dir,
         speak: [line('schoolIs'), s.name, line('wantIt')],
-        body: `<div class="school">
-            <div class="card"><div class="art">${artFor(s)}</div><div class="word">${esc(s.name)}</div></div>
-            <div class="yesno">
-              <div><button class="yn yes" id="yes" aria-label="Yes, school lunch">${ICON.check}</button><span class="yn-label">Yes!</span></div>
-              <div><button class="yn no" id="no" aria-label="No thanks">${ICON.x}</button><span class="yn-label">${togos().length ? 'No' : 'Pack'}</span></div>
-            </div></div>`,
+        body: `<div class="book-choice">
+          <button class="card" id="yes"><span class="well-label">School lunch</span>
+            <span class="art">${artFor(s)}</span>${readable(s.name,'span','word')}</button>
+          <button class="card" id="no"><span class="well-label">${togos().length ? 'On the Go or pack' : 'From home'}</span>
+            <span class="art">${lunchboxHTML(learn().lunchbox || [], 'on-card', learn().lunchboxColor)}</span>
+            <span class="word">${togos().length ? 'More choices' : 'Pack my lunch'}</span></button>
+          </div>`,
       });
       let chosen = false;
       document.getElementById('yes').onclick = () => {
@@ -878,7 +951,7 @@
       };
       document.getElementById('no').onclick = () => {
         if (chosen) return; chosen = true;
-        sfx.no(); ttDo('tilt');
+        sfx.tap(); ttDo('nod');
         if (togos().length) {
           // Not the main lunch: offer the On the Go items next. Her tap cuts off TT's question, like every other tap.
           stopSpeech();
@@ -902,7 +975,6 @@
           else { pick.route = 'togo'; pick.buying = true; go(menu.snacks.length ? 'snack' : 'summary'); }
         },
       });
-      // The "Pack my lunch" card gets the big red X, matching the No button she just pressed.
       // "Pack my lunch" shows her own lunchbox, stickers and all.
       const last = app.querySelector('.card:last-child .art'); if (last) last.innerHTML = lunchboxHTML(learn().lunchbox || [], 'on-card', learn().lunchboxColor);
     },
@@ -919,46 +991,53 @@
         key: 'treat', cat: 'treat', items: menu.treats, title: 'Want a treat?', speak: line('treatQ'), next: flow.afterTreat, dir,
         extra: { id: 'none', name: 'No thanks', none: true, image: null, art: null },
       });
-      // The "No thanks" card uses the crossed-circle art.
+      // An empty plate is a valid choice.
       const last = app.querySelector('.card:last-child .art'); if (last) last.innerHTML = ICON.none;
     },
     snack(dir) {
+      if (savedSnack && dir !== 'back' && !editing) {
+        pick.snack = savedSnack; savedSnack = null; return go('summary');
+      }
       chooser({ key: 'snack', cat: 'snack', items: menu.snacks, title: 'Pick a snack!', speak: line('snackQ'), next: () => go('summary'), dir });
     },
 
     summary(dir) {
-      const rows = [];
-      if (pick.route === 'togo' && pick.togo) rows.push({ tag: 'On the Go', item: pick.togo });
-      else if (pick.buying) rows.push({ tag: 'School lunch', item: menu.schoolLunch });
-      else {
-        if (pick.main) rows.push({ tag: 'Lunch', item: pick.main });
-        if (pick.fruit) rows.push({ tag: 'Fruit', item: pick.fruit });
-        if (pick.treat) rows.push({ tag: 'Treat', item: pick.treat });
-      }
-      if (pick.snack) rows.push({ tag: 'Snack', item: pick.snack });
+      const rows = compartments().filter(r => r.item);
       frame({
         title: "Here's your order!", dir,
         speak: [line('orderIntro'), ...rows.map(r => r.item.name), line('tapSend')],
-        body: `<div class="ticket"><div class="ticket-row">${rows.map((r, i) => `
-            <div class="item" style="animation: cardIn .5s ${i * 120}ms backwards cubic-bezier(.3,1.4,.5,1)"><div class="tag">${r.tag}</div><div class="art">${artFor(r.item)}</div>${readable(r.item.name, 'div', 'word')}</div>`).join('')}
-          </div></div>
+        body: `<div class="change-tip">Tap a picture to change it</div>${packBox(true)}
           <div class="actions">
-            <button class="big pulse" id="send">Send it!</button>
+            <button class="big pulse" id="send">${ICON.send} Send it!</button>
             <div class="error" id="err" hidden></div>
-            <button class="link" id="over">Start over</button>
+            <button class="link" id="over">${ICON.reset} Start over</button>
           </div>`,
       });
       later(() => { ttDo('wave'); ttSay(line('yummy')); }, 700);
       document.getElementById('over').onclick = () => { sfx.back(); SCREENS.welcome(); };
       const btn = document.getElementById('send');
+      const box = app.querySelector('.review');
+      box.querySelectorAll('.well').forEach(well => well.onclick = () => {
+        if (btn.disabled) return;
+        const key = well.dataset.slot;
+        sfx.tap(); stopSpeech();
+        if (key === 'school' || key === 'togo') {
+          // Changing the lunch route also changes which sides are available.
+          savedSnack = pick.snack; stack = ['welcome']; pick = {}; go('school', 'back');
+        } else {
+          editing = true; current = key; SCREENS[key]('back');
+        }
+      });
       btn.onclick = async () => {
         const screen = screenGen;
+        document.getElementById('err').hidden = true;
         btn.disabled = true; btn.classList.remove('pulse'); btn.textContent = 'Sending...';
         // While it sends, she can't leave the screen (an answer arriving later would jump screens).
         stopNudge();
         document.getElementById('over').hidden = true; document.getElementById('back').classList.add('hide');
         sfx.tap();
         try {
+          box.classList.add('closed');
           const r = await fetch('api/order', {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000),
             body: JSON.stringify({
@@ -970,9 +1049,14 @@
           if (screen !== screenGen) return;
           if (r.status === 409) return start();   // the iPad was showing an old day's menu
           if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
-          go('done');
+          await new Promise(resolve => setTimeout(resolve, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 350));
+          if (screen !== screenGen) return;
+          box.classList.add('delivered');
+          if (matchMedia('(prefers-reduced-motion: reduce)').matches) go('done');
+          else later(() => go('done'), 1050);
         } catch (e) {
           if (screen !== screenGen) return;
+          box.classList.remove('closed');
           btn.disabled = false; btn.textContent = 'Try again'; btn.classList.add('pulse');
           document.getElementById('over').hidden = false; document.getElementById('back').classList.remove('hide');
           const err = document.getElementById('err');
@@ -992,13 +1076,13 @@
           <div class="done-text">
             <div class="stamp">ORDER PLACED</div>
             <h2>Great job, ${esc(menu.kidName)}!</h2>
-            <p>${esc(line('done2'))}</p>
+            ${readable(line('done2'), 'p')}
             ${ch.stickers ? `<div class="got-stars${ch.sparkly ? ' sparkly-chip' : ''}">${ICON.star}<span>${ch.sparkly ? 'New SPARKLY sticker for your lunchbox!' : 'New sticker for your lunchbox!'}</span></div>` : ''}
             ${ch.gained ? `<div class="got-stars">${ICON.star}<span>+${ch.gained} new ${ch.gained === 1 ? 'star' : 'stars'} tonight!</span></div>` : ''}
           </div>
           <div class="done-go"><button class="big" id="home">All done</button></div>
-          <img class="maddie" src="maddie.svg" width="260" height="330" alt="Maddie waving and dancing" draggable="false">
-          ${ttHTML('dance', esc(line('doneBubble')))}
+          <div class="buddies"><img class="maddie" src="maddie.svg" width="260" height="330" alt="Maddie waving and dancing" draggable="false">
+          ${ttHTML('dance', esc(line('doneBubble')))}<span class="friend-heart">${ICON.heart}</span></div>
         </div>`,
       });
       sfx.win(); confetti();

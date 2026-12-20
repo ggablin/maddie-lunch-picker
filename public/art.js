@@ -16,12 +16,12 @@
     return wrap(`${shadow}
       <rect x="24" y="${y}" width="152" height="26" rx="10" fill="#f2c98a" ${o()}/>
       ${parts}
-      <path d="M24 64 Q24 26 100 26 Q176 26 176 64 Z" fill="#f2c98a" ${o()}/>
-      <path d="M50 44 Q100 34 150 44" fill="none" stroke="#d99b55" stroke-width="4" stroke-linecap="round"/>`);
+      <path d="M24 64Q14 49 31 37Q44 28 100 28Q156 28 169 37Q186 49 176 64Q106 70 24 64Z" fill="#f2c98a" ${o()}/>
+      <path d="M50 44 Q100 34 150 44" fill="none" stroke="#fff2bf" stroke-width="4" stroke-linecap="round"/>`);
   }
 
   function bowl(fill) {
-    return `<path d="M22 78 Q100 175 178 78 Z" fill="#5aa9e6" ${o()}/>
+    return `<path d="M22 78 C31 155 169 155 178 78Z" fill="#5aa9e6" ${o()}/>
       <path d="M48 112 Q100 140 152 112" fill="none" stroke="#fff" stroke-width="5" opacity=".5" stroke-linecap="round"/>
       ${fill}
       <path d="M18 78 L182 78" ${o(6)} />`;
@@ -29,16 +29,30 @@
 
   const ART = {
     tacos: wrap(`${shadow}
-      <path d="M38 70 Q46 46 62 56 Q70 38 86 50 Q98 34 112 50 Q126 36 138 54 Q154 44 162 70 Z" fill="#6cc04a" ${o(4)}/>
-      <circle cx="74" cy="58" r="8" fill="#e8483b" ${o(3)}/>
-      <circle cx="124" cy="56" r="8" fill="#e8483b" ${o(3)}/>
-      <path d="M50 70 L70 58 M96 70 L104 54 M140 70 L132 58" stroke="#ffd23f" stroke-width="7" stroke-linecap="round"/>
-      <path d="M22 72 A78 72 0 0 0 178 72 Z" fill="#f4bf4f" ${o()}/>
-      <path d="M50 98 Q100 128 150 98" fill="none" stroke="#d9952b" stroke-width="5" stroke-linecap="round"/>
-      <circle cx="70" cy="86" r="3" fill="#d9952b"/><circle cx="130" cy="88" r="3" fill="#d9952b"/><circle cx="100" cy="112" r="3" fill="#d9952b"/>`),
+      <path d="M20 115C27 6 158 3 180 115Z" fill="#e79726" ${o()}/>
+      <path d="M21 113Q8 99 25 90Q18 70 40 69Q34 48 53 55Q58 26 78 40Q94 19 107 39Q128 23 133 46Q158 34 156 62Q179 55 175 85Q193 90 177 114Z" fill="#78bc39" ${o()}/>
+      ${[[40,81],[61,58],[91,49],[119,49],[150,68],[168,95]].map(([x,y])=>`<rect x="${x-8}" y="${y-8}" width="17" height="16" rx="4" transform="rotate(18 ${x} ${y})" fill="#ee4737" ${o(3)}/>`).join('')}
+      <path d="M34 102 56 70M78 50l11 17m18-19-9 29m37-21-12 20m28 2 16 25" stroke="#ffe782" stroke-width="7" stroke-linecap="round"/>
+      <path d="M17 119C36 34 156 24 184 119Q185 132 171 132H29Q14 132 17 119Z" fill="#ffca52" ${o()}/>
+      <path d="M33 109Q45 83 78 73" fill="none" stroke="#ffe9a1" stroke-width="6" stroke-linecap="round"/>
+      ${[[50,117],[81,94],[95,109],[130,84],[141,105],[161,118]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="#c9832f"/>`).join('')}`),
 
-    pbj: sandwich([{ c: '#8e44ad', h: 14 }, { c: '#b07a3e', h: 14 }]),
-    turkey: sandwich([{ c: '#6cc04a', h: 12 }, { c: '#f7b8a0', h: 14 }, { c: '#ffd23f', h: 12 }]),
+    pbj: wrap(`${shadow}<g transform="rotate(-8 100 85)">
+      <path d="M22 88 92 55 174 103V122Q99 132 22 110Z" fill="#edb96c" ${o()}/>
+      <path d="M22 80 172 94 174 110Q142 105 127 113T95 110Q85 129 71 110L23 100Z" fill="#aa4baf" ${o()}/>
+      <path d="M22 74 174 93V101Q130 92 110 102T59 96L22 90Z" fill="#c88638" ${o(3)}/>
+      <path d="M22 73 99 21Q107 15 116 28L177 86Q182 98 167 95L26 83Z" fill="#ffdf9d" ${o()}/>
+      <path d="M31 74 104 25 169 88Z" fill="#fff0c3"/>
+      <path d="M34 96l20 3m63 8 10-1" stroke="#ffaddb" stroke-width="3" stroke-linecap="round"/></g>`),
+    turkey: wrap(`${shadow}
+      <rect x="22" y="102" width="156" height="28" rx="12" fill="#d8924b" ${o()}/>
+      <path d="M18 94H181L140 121 106 105 58 115Z" fill="#ffc331" ${o()}/>
+      <path d="M22 72Q39 52 102 70T177 78Q195 112 159 97T114 101Q103 113 83 98T40 102Q9 107 22 72Z" fill="#ffad97" ${o()}/>
+      <path d="M36 93Q65 67 88 89M126 89Q140 79 166 89" fill="none" stroke="#ffdfc5" stroke-width="6"/>
+      <path d="M22 54H176Q195 88 164 78T129 81Q116 91 96 75Q73 66 62 81T35 78Q4 89 22 54Z" fill="#79c74c" ${o()}/>
+      <path d="M23 60Q8 43 37 31Q94 15 161 29Q194 34 176 61Z" fill="#dca358" ${o()}/>
+      <path d="M33 45Q58 32 95 33" stroke="#ffe7a8" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M68 49l6-2m33-5 5 2m21 6 6-3m14-10 4 2" stroke="#945328" stroke-width="4" stroke-linecap="round"/>`),
     grilledcheese: sandwich([{ c: '#ffb703', h: 16 }]),
 
     mac: wrap(`${shadow}${bowl(Array.from({ length: 14 }, (_, i) => {
@@ -49,7 +63,7 @@
     pasta: wrap(`${shadow}${bowl(`
       <path d="M36 76 C50 40 70 90 84 54 C98 22 112 88 126 50 C140 20 156 80 166 76" fill="none" stroke="${INK}" stroke-width="12" stroke-linecap="round"/>
       <path d="M36 76 C50 40 70 90 84 54 C98 22 112 88 126 50 C140 20 156 80 166 76" fill="none" stroke="#f6d78b" stroke-width="6" stroke-linecap="round"/>
-      <path d="M70 70 Q100 40 132 70 Z" fill="#e0412f" ${o(4)}/>
+      <path d="M41 76Q44 49 74 54Q81 30 106 45Q136 34 139 58Q163 54 160 76Z" fill="#e0412f" ${o(4)}/>
       <circle cx="100" cy="58" r="11" fill="#8b4a2b" ${o(4)}/>`)}`),
 
     apple: wrap(`${shadow}
@@ -68,7 +82,7 @@
     strawberries: wrap(`${shadow}
       ${[[70, 0], [132, 8]].map(([x, dy]) => `<g transform="translate(${x} ${dy})">
         <path d="M0 50 Q-40 50 -34 88 Q-26 124 0 140 Q26 124 34 88 Q40 50 0 50 Z" fill="#e8343b" ${o()}/>
-        <path d="M0 52 L-22 40 L-8 50 L-12 32 L0 48 L12 32 L8 50 L22 40 Z" fill="#4caf50" ${o(4)}/>
+        <path d="M0 52 L-23 37 Q-9 32 -4 42 L0 24 L7 41 Q14 33 23 37 L12 51 L16 61 L0 54 L-16 63Z" fill="#4caf50" ${o(4)}/>
         ${[[-16, 74], [6, 70], [18, 90], [-10, 98], [4, 116], [-20, 92], [14, 108]].map(([a, b]) => `<ellipse cx="${a}" cy="${b}" rx="2.5" ry="4" fill="#ffe066"/>`).join('')}</g>`).join('')}`),
 
     candy: wrap(`${shadow}
@@ -106,8 +120,8 @@
 
     pizza: wrap(`${shadow}
       <path d="M100 140 L30 36 Q100 6 170 36 Z" fill="#ffd166" ${o()}/>
-      <path d="M30 36 Q100 6 170 36 Q100 20 30 36 Z" fill="#d98c3a" ${o(5)}/>
-      ${[[80, 52], [120, 54], [100, 84], [86, 108]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="11" fill="#d7263d" ${o(3)}/>`).join('')}`),
+      <path d="M26 35 Q96 -3 174 35 L169 47 Q100 19 31 47Z" fill="#d98c3a" ${o(5)}/>
+      ${[[80, 52], [120, 54], [89, 83], [116, 81], [100, 111]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="11" fill="#d7263d" ${o(3)}/>`).join('')}`),
 
     nuggets: wrap(`${shadow}
       ${[[62, 70], [128, 66], [96, 108], [150, 110], [46, 114]].map(([x, y], i) => `<path d="M${x - 26} ${y} Q${x - 24} ${y - 22} ${x} ${y - 20} Q${x + 26} ${y - 24} ${x + 26} ${y + 2} Q${x + 24} ${y + 22} ${x} ${y + 20} Q${x - 28} ${y + 22} ${x - 26} ${y} Z" fill="${i % 2 ? '#e3a344' : '#d99436'}" ${o(4)}/>`).join('')}`),
@@ -188,11 +202,16 @@
       <ellipse cx="156" cy="44" rx="25" ry="27" transform="rotate(30 156 44)" fill="url(#tt-ear)"/>
       <ellipse cx="45" cy="45" rx="18" ry="21" transform="rotate(-30 45 45)" fill="url(#tt-cream)" stroke="#d2c4af" stroke-width="1.4"/>
       <ellipse cx="155" cy="45" rx="18" ry="21" transform="rotate(30 155 45)" fill="url(#tt-cream)" stroke="#d2c4af" stroke-width="1.4"/>
-      <path d="M100 15 C59 14 30 38 27 79 Q22 118 56 136 Q100 156 144 136 Q178 118 173 79 C170 38 141 14 100 15Z" fill="url(#tt-fur)" stroke="#986034" stroke-width="1.8"/>
-      <path d="M59 29 Q82 29 101 22 Q120 30 141 31 Q119 34 100 27 Q78 37 59 29Z M46 40 Q75 45 100 34 Q125 45 154 40 Q130 53 100 43 Q70 53 46 40Z M37 53 Q64 59 82 52 Q100 49 118 52 Q136 59 163 53 Q145 66 119 59 Q100 56 81 59 Q55 66 37 53Z" fill="#392e28"/>
+      <path d="M100 13 C58 12 24 38 25 83 C18 129 67 148 100 147 C133 148 182 129 175 83 C176 38 142 12 100 13Z" fill="url(#tt-fur)" stroke="#986034" stroke-width="1.8"/>
+      <path d="M59 29 Q82 29 101 22 Q120 30 141 31 Q119 34 100 27 Q78 37 59 29Z M46 40 Q75 45 100 34 Q125 45 154 40 Q130 53 100 43 Q70 53 46 40Z M40 50 Q67 58 99 47 Q134 58 160 50 Q139 66 100 54 Q63 66 40 50Z" fill="#392e28"/>
       <path d="M28 70 Q45 70 56 86 Q39 77 29 81Z M28 93 Q43 93 56 108 Q42 104 29 102Z M37 115 Q52 117 66 130 Q51 126 42 122Z M172 70 Q155 70 144 86 Q161 77 171 81Z M172 93 Q157 93 144 108 Q158 104 171 102Z M163 115 Q148 117 134 130 Q149 126 158 122Z" fill="#392e28"/>
       <path d="M37 87 C43 71 58 66 70 74 Q82 82 84 101 Q77 115 55 112 Q38 104 37 87Z" fill="url(#tt-cream)"/>
       <path d="M163 87 C157 71 142 66 130 74 Q118 82 116 101 Q123 115 145 112 Q162 104 163 87Z" fill="url(#tt-cream)"/>
+      <g stroke="#75411f" fill="none" stroke-width="3.5" stroke-linecap="round" class="brows"><path d="M54 68q10-9 20-3M126 65q10-6 20 3"/></g>
+      <g fill="#fa8878" opacity=".55"><ellipse cx="48" cy="106" rx="10" ry="5"/><ellipse cx="152" cy="106" rx="10" ry="5"/></g>
+      <g stroke="#ffedc7" stroke-linecap="round" stroke-width="1.5" opacity=".6">
+        ${[0,1].map(i=>`<path transform="translate(${i*200} 0) scale(${i?-1:1} 1)" d="M35 88l-3 2m7-26-4 2m9-20-4 1m16-14-4 1m20-10-4 1m-20 93 5 3m1 5 6 3m5 1 4 2"/>`).join('')}
+      </g>
       <g class="tt-eyes">
         <ellipse cx="67" cy="87" rx="12.5" ry="14.5" fill="#322c25" stroke="#b78442" stroke-width="1"/>
         <ellipse cx="133" cy="87" rx="12.5" ry="14.5" fill="#322c25" stroke="#b78442" stroke-width="1"/>
@@ -207,6 +226,7 @@
       <path d="M59 108 Q61 90 88 83 Q100 79 112 83 Q139 90 141 108 Q141 129 122 136 Q100 151 78 136 Q59 129 59 108Z" fill="url(#tt-cream)" stroke="#c6a98a" stroke-width="1.25"/>
       <path d="M67 110 Q70 83 89 78 Q100 74 111 78 Q130 83 133 110 Q120 109 111 108 Q100 122 89 108 Q80 109 67 110Z" fill="url(#tt-nose)" stroke="#ab713a" stroke-width="1.2"/>
       <path d="M81 87 Q100 75 119 87" stroke="#f0c48b" stroke-width="2.5" stroke-linecap="round" fill="none" opacity=".45"/>
+      <path class="lick" opacity="0" d="M98 125 Q114 124 114 115 C117 104 128 112 123 121 Q119 133 98 130Z" fill="#ff93a2" stroke="#80432c" stroke-width="1.6"/>
       <g class="tt-smile">
         <path d="M100 113v11 M100 124 Q89 135 81 126 M100 124 Q111 135 119 126" fill="none" stroke="#63412e" stroke-width="2.3" stroke-linecap="round"/>
       </g>
@@ -224,6 +244,7 @@
       </g>
     </g>
     <g class="tt-arm">
+      <path class="thumb" opacity="0" d="M118 203Q100 221 110 225Q121 227 132 211" fill="url(#tt-paw)" stroke="#925b30" stroke-width="2"/>
       <path d="M116 151 Q130 141 142 155 Q149 167 149 201 Q149 216 134 218 Q117 219 115 205 L112 170 Q112 157 116 151Z" fill="url(#tt-paw)" stroke="#925b30" stroke-width="1.8"/>
       <path d="M116 169 Q130 178 146 167 L147 176 Q129 184 117 176Z M116 187 Q130 193 148 184 L149 193 Q130 200 117 195Z" fill="#392e28"/>
       <ellipse cx="134" cy="207" rx="15.5" ry="10" fill="url(#tt-nose)" stroke="#a76832" stroke-width="1"/>
@@ -236,6 +257,7 @@
   // Preserve every existing art key and custom photo priority. A failed image load
   // falls back to the matching original drawing rather than leaving an empty card.
   const fallbackArt = { ...ART };
+  window.foodDrawings = fallbackArt;
   for (const key of Object.keys(ART)) {
     ART[key] = `<img class="food-art" src="artwork/${key}.webp" alt="" draggable="false" data-art="${key}">`;
   }

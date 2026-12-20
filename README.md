@@ -2,8 +2,11 @@
 
 A kiosk-style lunch ordering app for the family iPad. Zero dependencies: Node 18+ only.
 
-Flow: Welcome -> School lunch (check: buy it / X: On the Go) -> On the Go (pick one: buy it / Pack my lunch) -> [Packed lunch -> Fruit -> Treat] -> Snack -> "Here's your order!" -> Send it -> confetti.
-TT, her stuffed tiger, rides along as an animated mascot: waves hello, gulps down each food she picks (it flies into him), cheers in a squeaky voice, tilts his head when she says no to school lunch, reminds her if she wanders off, giggles when she taps him, and dances alongside an animated Maddie when the order is placed. A paw-print trail at the top shows how many steps are left. Works in portrait and landscape.
+## Maddie's Sticker Book
+
+Tap the school meal or choose the lunchbox. When school offers alternate entrées, **More choices** opens the On the Go menu first. Each pick fills a compartment in Maddie’s own lunchbox. Tap a compartment on the review page to change one choice, including a skipped treat. Changing the school meal reopens the meal options and keeps her snack.
+
+TT occasionally sneaks a bite. After a successful order, the box flies off and Maddie and TT celebrate together. Turn on Reduce Motion for still poses. The kiosk uses the drawings in `public/art.js` with sticker shading in `public/book.js` and page styles in `public/book.css`. Custom food photos still take priority.
 
 When she sends it, both parents get: `Maddie's lunch for Friday, Dec 18: Buying school lunch (Tacos). Snack: Funyuns.`
 
