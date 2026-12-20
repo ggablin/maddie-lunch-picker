@@ -204,7 +204,8 @@
   }
   $('challenges').onchange = e => { menu.challenges = e.target.value; setDirty(); };
   // ---------- math ----------
-  const MATH_GAMES = [['count', 'Counting', ['1-10 in rows', '1-10 mixed up', '11-20']], ['next', 'Number train', ['to 20', 'to 50', 'to 99']]];
+  const MATH_GAMES = [['count', 'Counting', ['1-10 in rows', '1-10 mixed up', '11-20']], ['next', 'Number train', ['to 20', 'to 50', 'to 99']],
+    ['add', 'Adding', ['sums to 5', 'sums to 10', 'counting on']], ['sub', 'Take away (TT eats)', ['from 5', 'from 10', 'with 7 - 3 written']]];
   function renderMath() {
     $('math').value = menu.math === 'off' ? 'off' : 'on';
     $('mathMax').value = String(menu.mathMax || 99);

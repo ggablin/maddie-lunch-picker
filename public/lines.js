@@ -53,6 +53,7 @@
       countFind: 'So how many are there? Drag the number!',
       mathRight: ['You got it!', 'Great counting!', 'Number whiz!', 'Smart cookie!', 'Roar-some!'],
       mathStar: ['You earned a number star!', 'A new star for your numbers!'],
+      ttEats: ['Chomp chomp!', 'Nom nom nom!', 'Yum! Chomp!'],
     },
     // Most entries are lists: TT picks one at random each time, so he doesn't repeat himself.
     wiseguy: {
@@ -126,6 +127,7 @@
       countFind: ['So how many we got? Drag the number.', "Alright, how many? Drag the number over."],
       mathRight: ['Ayyy, you can count!', "That's the number. Very good.", 'Smart cookie!', "Nobody's foolin' you with numbers.", 'Numbers? You got a head for business.'],
       mathStar: ['A number star, kid! Nice.', "Another star. You're good with numbers."],
+      ttEats: ["I'm takin' a few. Consider it a tax.", 'Chomp. Business is business.', 'Nothin personal. I was hungry.'],
     },
   };
 
@@ -184,15 +186,19 @@
   // Math challenges: TT says plain numbers (counting taps, answers) and full number-train questions,
   // recorded whole so they don't sound spliced together. Same text in both modes.
   const nextQ = (dir, n) => `What comes ${dir} ${n}?`;
-  function mathPhrases() {
+  const addQ = (a, b) => `What is ${a} plus ${b}?`;
+  const subQ = (kid, n, m) => `${kid || 'Maddie'} has ${n} snacks. TT eats ${m}. How many are left?`;
+  function mathPhrases(kid) {
     const out = new Set();
+    for (let a = 1; a <= 9; a++) for (let b = 1; a + b <= 10; b++) out.add(addQ(a, b));
+    for (let n = 2; n <= 10; n++) for (let m = 1; m <= n; m++) out.add(subQ(kid, n, m));
     for (let n = 0; n <= 100; n++) out.add(String(n));
     for (let n = 1; n <= 98; n++) out.add(nextQ('after', n));
     for (let n = 2; n <= 99; n++) out.add(nextQ('before', n));
     return out;
   }
 
-  const api = { LINES, WHENS, fill, fixedPhrases, spoken, TRICK_WORDS, SENTENCES, CATS, sentence, sentencePhrases, nextQ, mathPhrases };
+  const api = { LINES, WHENS, fill, fixedPhrases, spoken, TRICK_WORDS, SENTENCES, CATS, sentence, sentencePhrases, nextQ, addQ, subQ, mathPhrases };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TTLINES = api;
 })(this);

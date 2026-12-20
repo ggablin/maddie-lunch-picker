@@ -359,14 +359,20 @@
   const CH_PLAN = { start: ['word'], school: ['word'], main: ['match', 'find'], fruit: ['find', 'match'], treat: ['word', 'match'], snack: ['sentence', 'word'] };
   // With math on: reading at the start and after lunch, math after fruit, treat and snack. Lunch then picks
   // between the matching game and the sentence game so the sentence game still comes up.
-  const MATH_PLAN = { fruit: ['count', 'next'], treat: ['next', 'count'], snack: ['count', 'next'] };
+  // The four math games rotate: ones she hasn't played this time come first, in a random order.
+  const MATH_GAMES = ['count', 'next', 'add', 'sub'], MATH_SECTIONS = ['fruit', 'treat', 'snack'];
   const planFor = section => {
     if (!mathOn()) return CH_PLAN[section] || ['word'];
     if (section === 'main') return Math.random() < 0.5 ? ['sentence', 'match', 'find'] : ['match', 'sentence', 'find'];
-    return (MATH_PLAN[section] || []).concat(CH_PLAN[section] || ['word']);   // reading is the fallback
+    if (!MATH_SECTIONS.includes(section)) return CH_PLAN[section] || ['word'];
+    const played = ch.mathPlayed || new Set();
+    const math = shuffle(MATH_GAMES).sort((a, b) => played.has(a) - played.has(b));
+    return math.concat(CH_PLAN[section] || ['word']);   // reading is the fallback
   };
   const CH_OK = {
     count: c => !!(c.picked || (c.items || []).length),
+    add: c => !!(c.picked || (c.items || []).length),
+    sub: c => !!(c.picked || (c.items || []).length),
     next: () => true,
     word: () => learn().words.length >= 3,
     match: c => (c.items || []).length >= 2,
@@ -382,6 +388,7 @@
     const type = plan.find(t => t !== ch.last && CH_OK[t](ctx)) || plan.find(t => CH_OK[t](ctx));
     if (!type) return next();
     ch.done.add(section); ch.last = type;
+    if (MATH_GAMES.includes(type)) (ch.mathPlayed = ch.mathPlayed || new Set()).add(type);
     CH[type](ctx, next);
   }
   // Back from a challenge returns to the menu screen she just finished (it won't ask again).
@@ -640,7 +647,7 @@
   //   next  - a number train with an empty car: "What comes after 46?" Drag the right number in.
   // Levels come from the server (see server.js "math progress"); the server moves her up and down.
   const mathLevel = k => ((learn().math || {}).levels || {})[k] || 0;
-  let lastNum = { count: 0, next: 0 };
+  let lastNum = { count: 0, next: 0, add: '', sub: '' };
   // Number tiles she drags into one answer box (or taps). Wrong ones wiggle and TT says the number she tried;
   // after two misses the right tile glows.
   function numAnswer({ answer, opts, slot, skill, next, onRight }) {
@@ -674,11 +681,20 @@
     });
   }
   const numOpts = (answer, wrong) => shuffle([answer, ...wrong.slice(0, 2)]);
+  // Two wrong answers close to the right one (one off first, then two off), kept between lo and hi.
+  const nearMiss = (n, lo, hi) => {
+    const near = [n - 2, n - 1, n + 1, n + 2].filter(x => x >= lo && x <= hi);
+    return shuffle(near.filter(x => Math.abs(x - n) === 1)).concat(shuffle(near.filter(x => Math.abs(x - n) === 2)));
+  };
+  const mathFood = ctx => (ctx.picked && !ctx.picked.none ? ctx.picked : rand(ctx.items));
+  // A little group of food pictures, up to 5 in a row (not tappable).
+  const picGroup = (food, k, cls = '') => `<div class="grp ${cls}" style="--c:${Math.min(5, k)}">${Array.from({ length: k }, (_, i) => `<span class="cnt pic" data-i="${i}"><span class="art">${artFor(food)}</span></span>`).join('')}</div>`;
+  const rint = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 
   Object.assign(CH, {
     count(ctx, next) {
       const lv = mathLevel('count');
-      const food = ctx.picked && !ctx.picked.none ? ctx.picked : rand(ctx.items);
+      const food = mathFood(ctx);
       let n;
       do { n = (lv === 2 ? 11 : 1) + Math.floor(Math.random() * 10); } while (n === lastNum.count);
       lastNum.count = n;
@@ -697,8 +713,7 @@
       }
       chFrame('Count them!', line('countQ'), `${body}
         <div class="num-row"><span class="num-eq"><span class="mini art">${artFor(food)}</span><span class="eq">=</span><span class="num-slot"></span></span><div class="tiles num-tiles"></div></div>`, 'Math');
-      const near = [n - 2, n - 1, n + 1, n + 2].filter(x => x >= 1 && x <= 20);
-      const wrong = shuffle(near.filter(x => Math.abs(x - n) === 1)).concat(shuffle(near.filter(x => Math.abs(x - n) === 2)));
+      const wrong = nearMiss(n, 1, 20);
       prefetch([...Array.from({ length: n }, (_, i) => String(i + 1)), line('countFind'), line('mathRight'), line('tryAgain')]);
       // Tap each picture once: it gets a check and its number, and TT counts out loud.
       let counted = 0;
@@ -732,9 +747,49 @@
       prefetch([q, String(answer), line('mathRight'), line('tryAgain')]);
       numAnswer({ answer, opts: numOpts(answer, wrong), slot: app.querySelector('.num-slot'), skill: 'next', next });
     },
+
+    // Two groups of her food: 3 + 2 = ?  On the top level the first group is just a number, so she counts on from it.
+    add(ctx, next) {
+      const lv = mathLevel('add'), food = mathFood(ctx), max = lv === 0 ? 5 : 10;
+      let a, b;
+      do { a = rint(1, max - 1); b = rint(1, max - a); } while (lastNum.add === `${a}+${b}` || (lv > 0 && a + b < 4));
+      lastNum.add = `${a}+${b}`;
+      const answer = a + b, q = TTLINES.addQ(a, b);
+      const left = lv === 2 ? `<span class="num-card">${a}</span>` : picGroup(food, a);
+      chFrame('Add them up!', q, `<p class="num-q">${a} + ${b} = ?</p>
+        <div class="add-row">${left}<span class="op">+</span>${picGroup(food, b)}<span class="op">=</span><span class="num-slot"></span></div>
+        <div class="num-row"><div class="tiles num-tiles"></div></div>`, 'Math');
+      prefetch([q, String(answer), line('mathRight'), line('tryAgain')]);
+      numAnswer({ answer, opts: numOpts(answer, nearMiss(answer, 1, 10)), slot: app.querySelector('.num-slot'), skill: 'add', next });
+    },
+
+    // "Maddie has 5 snacks. TT eats 2. How many are left?" Two of them fly into TT's mouth and leave outlines behind.
+    sub(ctx, next) {
+      const lv = mathLevel('sub'), food = mathFood(ctx), max = lv === 0 ? 5 : 10;
+      let n, m;
+      do { n = rint(2, max); m = Math.random() < 0.1 ? n : rint(1, n - 1); } while (lastNum.sub === `${n}-${m}`);   // now and then TT eats them all
+      lastNum.sub = `${n}-${m}`;
+      const answer = n - m, q = TTLINES.subQ(menu.kidName, n, m);
+      chFrame('How many are left?', q, `${lv === 2 ? `<p class="num-q">${n} &minus; ${m} = ?</p>` : ''}
+        <div class="sub-row">${picGroup(food, n, 'grp-big')}</div>
+        <div class="num-row"><span class="num-eq"><span class="mini art">${artFor(food)}</span><span class="eq">=</span><span class="num-slot"></span></span><div class="tiles num-tiles"></div></div>`, 'Math');
+      prefetch([q, String(answer), line('mathRight'), line('tryAgain')]);
+      // TT eats the last few, one at a time, while he's asking.
+      const pics = [...app.querySelectorAll('.sub-row .pic')], screen = screenGen;
+      later(() => {
+        if (screen !== screenGen) return;
+        ttSay(line('ttEats'));
+        pics.slice(n - m).reverse().forEach((el, k) => later(() => {
+          if (screen !== screenGen) return;
+          flyToTT(el); el.classList.add('eaten');
+        }, k * 500));
+      }, 2200);
+      numAnswer({ answer, opts: numOpts(answer, nearMiss(answer, 0, 10)), slot: app.querySelector('.num-slot'), skill: 'sub', next });
+    },
   });
 
-  const NUM_GAMES = [['count', 'Counting', ['1-10', 'Mixed up', '11-20']], ['next', 'Number train', ['To 20', 'To 50', 'To 99']]];
+  const NUM_GAMES = [['count', 'Counting', ['1-10', 'Mixed up', '11-20']], ['next', 'Number train', ['To 20', 'To 50', 'To 99']],
+    ['add', 'Adding', ['To 5', 'To 10', 'Count on']], ['sub', 'TT eats', ['From 5', 'From 10', '7 - 3']]];
   function numBook() {
     const m = learn().math;
     if (!m || !m.on) return '';

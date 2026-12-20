@@ -759,3 +759,20 @@ body {
   .tiles.num-tiles .tile { width: 84px; min-height: 80px; font-size: 42px; }
   .num-eq, .num-slot { font-size: 40px; }
 }
+/* Adding and take-away */
+.grp { display: grid; grid-template-columns: repeat(var(--c, 5), clamp(44px, min(7vw, 9.5vh), 84px)); gap: clamp(5px, .8vw, 10px);
+  padding: clamp(6px, 1vw, 12px); background: #fffefa; border: 3px solid #e5c6a1; border-radius: 22px; }
+.grp.grp-big { grid-template-columns: repeat(var(--c, 5), clamp(56px, min(9vw, 12vh), 104px)); }
+.cnt.pic { cursor: default; }
+.cnt.pic.eaten { border-style: dashed; background: transparent; }
+.cnt.pic.eaten .art { opacity: 0; transition: opacity .3s; }
+.add-row, .sub-row { display: flex; align-items: center; justify-content: center; gap: clamp(10px, 2vw, 24px); flex-wrap: wrap; width: 100%; }
+.op { font: 800 clamp(44px, 6.4vw, 80px)/1 var(--word); color: var(--ink); }
+.num-card { display: grid; place-items: center; min-width: 1.6em; padding: 6px 14px; font: 800 clamp(56px, 8vw, 100px)/1 var(--word); color: var(--ink);
+  background: #e4f1ff; border: 3px solid #a9cbef; border-radius: 22px; }
+@media (max-width: 600px) {
+  .grp { grid-template-columns: repeat(var(--c, 5), 34px); padding: 5px; gap: 4px; }
+  .grp.grp-big { grid-template-columns: repeat(var(--c, 5), 48px); }
+  .op { font-size: 36px; } .num-card { font-size: 48px; }
+  .add-row { gap: 8px; }
+}
