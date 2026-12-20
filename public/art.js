@@ -162,6 +162,39 @@
       <rect x="120" y="106" width="32" height="16" rx="4" fill="#fff" ${o(3)}/>`),
   };
 
+  // One-piece versions of foods drawn as a group, for the counting games:
+  // a picture of 2 strawberries must count as 1 picture, so each one shows a single strawberry.
+  const ONE = {
+    apple: wrap(`<g transform="translate(100 148) rotate(-12) scale(1.3)">
+        <path d="M0 0 Q-34 -50 0 -100 Q34 -50 0 0 Z" fill="#fff6dc" ${o(4)}/>
+        <path d="M0 0 Q34 -50 0 -100" fill="none" stroke="#e23b3b" stroke-width="9" stroke-linecap="round"/>
+        <path d="M0 0 Q34 -50 0 -100" fill="none" ${o(4)}/>
+        <ellipse cx="-4" cy="-52" rx="3" ry="6" fill="#5a3a22"/></g>`),
+    grapes: wrap(`<path d="M100 42 Q102 26 114 18" fill="none" ${o(6)}/>
+      <path d="M104 30 Q130 12 150 28 Q128 40 104 30 Z" fill="#6cc04a" ${o(4)}/>
+      <circle cx="100" cy="92" r="50" fill="#8e5cc7" ${o()}/><circle cx="82" cy="74" r="12" fill="#fff" opacity=".6"/>`),
+    strawberries: wrap(`<g transform="translate(100 -8) scale(1.05)">
+        <path d="M0 50 Q-40 50 -34 88 Q-26 124 0 140 Q26 124 34 88 Q40 50 0 50 Z" fill="#e8343b" ${o()}/>
+        <path d="M0 52 L-23 37 Q-9 32 -4 42 L0 24 L7 41 Q14 33 23 37 L12 51 L16 61 L0 54 L-16 63Z" fill="#4caf50" ${o(4)}/>
+        ${[[-16, 74], [6, 70], [18, 90], [-10, 98], [4, 116], [-20, 92], [14, 108]].map(([a, b]) => `<ellipse cx="${a}" cy="${b}" rx="2.5" ry="4" fill="#ffe066"/>`).join('')}</g>`),
+    cookies: wrap(`<circle cx="100" cy="82" r="62" fill="#d9a05b" ${o()}/>
+      ${[[-18, -16], [10, -22], [20, 4], [-6, 8], [-22, 18], [6, 26]].map(([a, b]) => `<circle cx="${100 + a * 1.35}" cy="${82 + b * 1.35}" r="8" fill="#5a3320"/>`).join('')}`),
+    funyuns: wrap(`<circle cx="100" cy="82" r="48" fill="none" stroke="${INK}" stroke-width="32"/>
+      <circle cx="100" cy="82" r="48" fill="none" stroke="#f4c542" stroke-width="21"/>
+      <circle cx="100" cy="82" r="48" fill="none" stroke="#fbe38a" stroke-width="5" stroke-dasharray="7 12"/>`),
+    sunchips: wrap(`<g transform="translate(100 82) rotate(-8) scale(1.6)">
+        <path d="M-40 -30 Q0 -38 40 -30 Q46 0 40 30 Q0 38 -40 30 Q-46 0 -40 -30 Z" fill="#f2a93b" ${o(3.5)}/>
+        ${[-24, -8, 8, 24].map(dx => `<path d="M${dx} -30 Q${dx + 6} 0 ${dx} 30" fill="none" stroke="#c97b1c" stroke-width="3" stroke-linecap="round"/>`).join('')}</g>`),
+    goldfish: wrap(`<g transform="translate(96 82) scale(1.8)">
+        <path d="M22 0 L46 -18 L42 0 L46 18 Z" fill="#ff8c1a" ${o(3)}/>
+        <ellipse cx="-4" cy="0" rx="32" ry="20" fill="#ff8c1a" ${o(3)}/>
+        <circle cx="-20" cy="-5" r="4" fill="${INK}"/>
+        <path d="M-30 6 Q-24 12 -16 8" fill="none" ${o(2.5)}/></g>`),
+    nuggets: wrap(`<g transform="translate(100 82) scale(2.2)">
+        <path d="M-26 0 Q-24 -22 0 -20 Q26 -24 26 2 Q24 22 0 20 Q-28 22 -26 0 Z" fill="#e3a344" ${o(2.5)}/></g>`),
+  };
+  window.oneDrawings = ONE;
+
   const ICON = {
     star: `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.1l-5.7 3.2 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>`,
     check: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>`,
@@ -169,7 +202,15 @@
     back: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>`,
     speaker: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>`,
     paw: `<svg viewBox="0 0 40 40"><ellipse cx="20" cy="27" rx="10" ry="8.5"/><circle cx="8" cy="16" r="4.6"/><circle cx="15.5" cy="9" r="4.6"/><circle cx="24.5" cy="9" r="4.6"/><circle cx="32" cy="16" r="4.6"/></svg>`,
-    none: `<svg viewBox="0 0 200 160"><circle cx="100" cy="82" r="56" fill="#fff" stroke="#dcc8b0" stroke-width="5"/><circle cx="100" cy="82" r="37" fill="#fbf5ec" stroke="#ecdcc8" stroke-width="3"/><g fill="none" stroke="#a3abb4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 30v24M30 30v24M38 30v24M22 54q8 10 16 0M30 60v70"/><path d="M170 60v70"/></g><ellipse cx="170" cy="44" rx="9" ry="16" fill="#c9d0d7" stroke="#a3abb4" stroke-width="4"/></svg>`,
+    // "No treat": a candy with a red no-sign over it.
+    none: `<svg viewBox="0 0 200 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g transform="translate(100 80) scale(.78) translate(-100 -80)">
+      <path d="M58 80 L18 50 L24 80 L18 110 Z" fill="#ff7eb6" ${o(4)}/>
+      <path d="M142 80 L182 50 L176 80 L182 110 Z" fill="#ff7eb6" ${o(4)}/>
+      <circle cx="100" cy="80" r="44" fill="#ff4f9a" ${o()}/>
+      <path d="M70 52 Q100 80 72 112 M100 36 Q130 80 100 124 M130 50 Q104 80 130 110" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".9"/>
+      <circle cx="100" cy="80" r="44" fill="none" ${o()}/></g>
+      <circle cx="100" cy="80" r="66" fill="none" stroke="#e23b3b" stroke-width="13"/>
+      <path d="M53 33 L147 127" stroke="#e23b3b" stroke-width="13" stroke-linecap="round"/></svg>`,
   };
 
   // TT is drawn as a soft, golden-brown plush tiger, modeled after the real toy.

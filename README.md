@@ -4,7 +4,7 @@ A kiosk-style lunch ordering app for the family iPad. Zero dependencies: Node 18
 
 ## Maddie's Sticker Book
 
-Tap the school meal or choose the lunchbox. When school offers alternate entrées, **More choices** opens the On the Go menu first. Each pick fills a compartment in Maddie’s own lunchbox. Tap a compartment on the review page to change one choice, including a skipped treat. Changing the school meal reopens the meal options and keeps her snack.
+The school lunch screen shows the meal with a big green check (yes) and red X (no). When school offers alternate entrées, the X opens the On the Go menu first. Each pick fills a compartment in Maddie’s own lunchbox. Tap a compartment on the review page to change one choice, including a skipped treat (shown as a candy with a red no-sign). Changing the school meal reopens the meal options and keeps her snack.
 
 TT occasionally sneaks a bite. After a successful order, the box flies off and Maddie and TT celebrate together. Turn on Reduce Motion for still poses. The kiosk uses the drawings in `public/art.js` with sticker shading in `public/book.js` and page styles in `public/book.css`. Custom food photos still take priority.
 

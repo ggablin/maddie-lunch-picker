@@ -452,7 +452,7 @@
   // Back from a challenge returns to the menu screen she just finished (it won't ask again).
   const backToPick = () => { sfx.back(); stopSpeech(); SCREENS[current]('back'); };
   function chFrame(title, speak, body, kind = 'Reading') {
-    frame({ title, speak, onBack: backToPick, nudge: 'repeat', body: `<div class="challenge${kind === 'Math' ? ' math' : ''}"><div class="ch-badge"><span class="reward-book">${ICON.book}</span>${ICON.star}<span>${kind} challenge</span></div>${body}</div>` });
+    frame({ title, speak, onBack: backToPick, nudge: 'repeat', body: `<div class="challenge${kind === 'Math' ? ' math' : ''}"><div class="ch-badge">${kind === 'Math' ? `<span class="reward-book">${ICON.star}</span>` : `<span class="reward-book">${ICON.book}</span>${ICON.star}`}<span>${kind} challenge</span></div>${body}</div>` });
   }
   // Her trick-word list spells "I" with a capital; everything else is lowercase.
   const trickOf = v => learn().words.find(w => w.toLowerCase() === String(v).toLowerCase());
@@ -760,7 +760,7 @@
   };
   const mathFood = ctx => (ctx.picked && !ctx.picked.none ? ctx.picked : rand(ctx.items));
   // A little group of food pictures, up to 5 in a row (not tappable).
-  const picGroup = (food, k, cls = '') => `<div class="grp ${cls}" style="--c:${Math.min(5, k)}">${Array.from({ length: k }, (_, i) => `<span class="cnt pic" data-i="${i}"><span class="art">${artFor(food)}</span></span>`).join('')}</div>`;
+  const picGroup = (food, k, cls = '') => `<div class="grp ${cls}" style="--c:${Math.min(5, k)}">${Array.from({ length: k }, (_, i) => `<span class="cnt pic" data-i="${i}"><span class="art">${countArt(food)}</span></span>`).join('')}</div>`;
   const rint = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 
   Object.assign(CH, {
@@ -775,16 +775,16 @@
       let body;
       if (scatter) {
         const cells = shuffle(Array.from({ length: 20 }, (_, i) => i)).slice(0, n);   // a 5x4 grid, jiggled
-        body = `<div class="cnt-field scatter">${cells.map((c, i) => `<button class="cnt" style="--x:${(c % 5) * 20 + 3 + Math.random() * 6}%;--y:${Math.floor(c / 5) * 25 + 2 + Math.random() * 6}%;--r:${Math.round((Math.random() - .5) * 30)}deg" data-i="${i}" aria-label="count"><span class="art">${artFor(food)}</span><b></b></button>`).join('')}</div>`;
+        body = `<div class="cnt-field scatter">${cells.map((c, i) => `<button class="cnt" style="--x:${(c % 5) * 20 + 3 + Math.random() * 6}%;--y:${Math.floor(c / 5) * 25 + 2 + Math.random() * 6}%;--r:${Math.round((Math.random() - .5) * 30)}deg" data-i="${i}" aria-label="count"><span class="art">${countArt(food)}</span><b></b></button>`).join('')}</div>`;
       } else {
         const frames = Math.ceil(n / 10);
         body = `<div class="cnt-field${frames > 1 ? ' two' : ''}">${Array.from({ length: frames }, (_, f) => `<div class="ten">${Array.from({ length: 10 }, (_, k) => {
           const i = f * 10 + k;
-          return i < n ? `<button class="cnt" data-i="${i}" aria-label="count"><span class="art">${artFor(food)}</span><b></b></button>` : '<span class="cnt empty"></span>';
+          return i < n ? `<button class="cnt" data-i="${i}" aria-label="count"><span class="art">${countArt(food)}</span><b></b></button>` : '<span class="cnt empty"></span>';
         }).join('')}</div>`).join('')}</div>`;
       }
       chFrame('Count them!', line('countQ'), `${body}
-        <div class="num-row"><span class="num-eq"><span class="mini art">${artFor(food)}</span><span class="eq">=</span><span class="num-slot"></span></span><div class="tiles num-tiles"></div></div>`, 'Math');
+        <div class="num-row"><span class="num-eq"><span class="mini art">${countArt(food)}</span><span class="eq">=</span><span class="num-slot"></span></span><div class="tiles num-tiles"></div></div>`, 'Math');
       const wrong = nearMiss(n, 1, 20);
       prefetch([String(n), line('countFind'), line('mathRight'), line('tryAgain')]);
       // Tap each picture once to mark it with a check, so she can keep her place. She does the counting:
@@ -845,7 +845,7 @@
       const answer = n - m, q = TTLINES.subQ(menu.kidName, n, m);
       chFrame('How many are left?', q, `${lv === 2 ? `<p class="num-q">${n} &minus; ${m} = ?</p>` : ''}
         <div class="sub-row">${picGroup(food, n, 'grp-big')}</div>
-        <div class="num-row"><span class="num-eq"><span class="mini art">${artFor(food)}</span><span class="eq">=</span><span class="num-slot"></span></span><div class="tiles num-tiles"></div></div>`, 'Math');
+        <div class="num-row"><span class="num-eq"><span class="mini art">${countArt(food)}</span><span class="eq">=</span><span class="num-slot"></span></span><div class="tiles num-tiles"></div></div>`, 'Math');
       prefetch([q, String(answer), line('mathRight'), line('tryAgain')]);
       // TT eats the last few, one at a time, while he's asking.
       const pics = [...app.querySelectorAll('.sub-row .pic')], screen = screenGen;
@@ -934,13 +934,13 @@
       frame({
         title: `School lunch ${esc(menu.forLabel)}`, dir,
         speak: [line('schoolIs'), s.name, line('wantIt')],
-        body: `<div class="book-choice">
-          <button class="card" id="yes"><span class="well-label">School lunch</span>
-            <span class="art">${artFor(s)}</span>${readable(s.name,'span','word')}</button>
-          <button class="card" id="no"><span class="well-label">${togos().length ? 'On the Go or pack' : 'From home'}</span>
-            <span class="art">${lunchboxHTML(learn().lunchbox || [], 'on-card', learn().lunchboxColor)}</span>
-            <span class="word">${togos().length ? 'More choices' : 'Pack my lunch'}</span></button>
-          </div>`,
+        // Big check and X: she can't read the labels yet, so yes/no is the clearest choice.
+        body: `<div class="school">
+            <div class="card"><div class="art">${artFor(s)}</div>${readable(s.name, 'div', 'word')}</div>
+            <div class="yesno">
+              <div><button class="yn yes" id="yes" aria-label="Yes, school lunch">${ICON.check}</button><span class="yn-label">Yes!</span></div>
+              <div><button class="yn no" id="no" aria-label="No thanks">${ICON.x}</button><span class="yn-label">${togos().length ? 'No' : 'Pack'}</span></div>
+            </div></div>`,
       });
       let chosen = false;
       document.getElementById('yes').onclick = () => {
@@ -952,7 +952,7 @@
       };
       document.getElementById('no').onclick = () => {
         if (chosen) return; chosen = true;
-        sfx.tap(); ttDo('nod');
+        sfx.no(); ttDo('tilt');
         if (togos().length) {
           // Not the main lunch: offer the On the Go items next. Her tap cuts off TT's question, like every other tap.
           stopSpeech();

@@ -50,9 +50,11 @@
     const n = parseInt(pair, 16);
     return Math.round(n + ((amount > 0 ? 255 : 0) - n) * Math.abs(amount)).toString(16).padStart(2, '0');
   }).join('');
-  for (const [key, drawing] of Object.entries(foodDrawings)) {
+  // The floor shadow ellipse is dropped: the cutout outline already grounds the food,
+  // and a separate shadow looked like it was floating below it.
+  const shade = (key, drawing) => {
     const paints = new Set();
-    const shape = drawing.replace(/fill="(#[\da-f]{6})"/gi, (_, color) => {
+    const shape = drawing.replace(/<ellipse cx="100" cy="148"[^>]*\/>/, '').replace(/fill="(#[\da-f]{6})"/gi, (_, color) => {
       paints.add(color);
       return `fill="url(#g${color.slice(1)})"`;
     }).replaceAll('#3d2b1f','#673925').replace(/stroke-width="([45])"/g,'stroke-width="3"');
@@ -62,8 +64,14 @@
     const svg = shape
       .replace('viewBox="0 0 200 160"', 'viewBox="-4 -4 208 168"')
       .replace('>', `><defs>${defs}</defs>`);
-    ART[key] = `<img class="food-art cutout" src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="" draggable="false" data-art="${key}">`;
-  }
+    return `<img class="food-art cutout" src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="" draggable="false" data-art="${key}">`;
+  };
+  for (const [key, drawing] of Object.entries(foodDrawings)) ART[key] = shade(key, drawing);
+  const ONE_ART = {};
+  for (const [key, drawing] of Object.entries(window.oneDrawings || {})) ONE_ART[key] = shade(key, drawing);
+  // Counting games show one piece per picture. A family photo can't be checked, so a food
+  // with a photo uses its drawing when it has one.
+  window.countArt = item => (item && ONE_ART[item.art]) || (item && item.image && ART[item.art]) || artFor(item);
 })();
 
 // TT's number express. The three car centers align with the HTML drop slots.

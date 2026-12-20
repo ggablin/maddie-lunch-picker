@@ -27,7 +27,7 @@ body {
 .book-title,.well-label,.change-tip { font:700 clamp(18px,2vw,25px)/1.15 var(--fun); }
 .book-title { background:#fff6e6; padding:5px 16px; border-radius:30px;display:inline-block; transform:rotate(-2deg);color:#88421e }
 .sign { position:relative; border:5px solid white; outline:2px dashed #ab552699; outline-offset:-12px }
-.sign::before,.grid .card::before,.book-choice .card::before,.ch-badge::before {
+.sign::before,.grid .card::before,.book-choice .card::before,.school .card::before,.ch-badge::before {
   content:""; position:absolute; top:-11px; left:35%; width:30%; height:21px; transform:rotate(-5deg);
   background:repeating-linear-gradient(115deg,#69d7cbe0 0 8px,#a4eee5ed 8px 16px);pointer-events:none;
 }
@@ -117,8 +117,9 @@ body {
 .wb-stars > span:not(.on) svg path:not(:first-child) {display:none}
 .study .hint {outline:4px dashed #9e5c09;outline-offset:-6px}
 .w.lit { background:#ffdf69; box-shadow:0 0 0 3px #ffdf69; color:#483127 }
-#app.study .tt-corner:not(.jump,.encourage,.wave) .tt-arm {transform:rotate(140deg)}
 #app.study .tt-corner:not(.jump,.encourage,.wave) .tt-head { animation:tilt 3.6s ease-in-out infinite }
+/* TT says it out loud; on challenge pages his bubble would cover the answer tiles. */
+#app.study .tt-corner .bubble { display:none }
 .tt.encourage .tt-arm {transform:translateX(19px) rotate(-137deg)}
 .tt.encourage .thumb,.tt.hungry .lick {opacity:1}
 .tt.hungry .lick {animation:lick 1s both;transform-origin:100px 126px}
