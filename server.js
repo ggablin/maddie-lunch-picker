@@ -264,14 +264,18 @@ function warmVoices() {
   return warming;
 }
 
-// ---------- photo maker (OpenAI images) ----------
+// ---------- photo maker (Gemini or OpenAI images) ----------
 // Makes a food photo for a menu item from its name, in the style of the app's food art
-// (one serving, transparent background). Saved in uploads like a photo a parent took.
+// (one serving, plain background). Saved in uploads like a photo a parent took.
+// Uses Gemini when GEMINI_API_KEY is set, otherwise OpenAI.
 const OPENAI_KEY = () => process.env.OPENAI_API_KEY || '';
+const GEMINI_KEY = () => process.env.GEMINI_API_KEY || '';
+const GEMINI_IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || 'gemini-nano-banana-3';
+const photoMakerOn = () => !!(GEMINI_KEY() || OPENAI_KEY());
 const OPENAI_IMAGE_MODEL = process.env.OPENAI_IMAGE_MODEL || 'gpt-image-2.6-flare';
 let photoCount = { day: '', n: 0 };
 async function makeFoodPhoto(name) {
-  if (!OPENAI_KEY()) throw new Error('Add OPENAI_API_KEY in Railway to make photos');
+  if (!photoMakerOn()) throw new Error('Add GEMINI_API_KEY or OPENAI_API_KEY in Railway to make photos');
   const day = todayISO();
   if (photoCount.day !== day) photoCount = { day, n: 0 };
   if (photoCount.n >= 25) throw new Error('That is enough photos for today. Try again tomorrow.');
@@ -280,6 +284,16 @@ async function makeFoodPhoto(name) {
   const prompt = `A realistic, appetizing photo of ${food}, the way it looks in a kid's school lunch. One serving, centered, `
     + 'the whole food fully in frame with space around it, soft natural studio light, gentle shadow. No plate or packaging '
     + 'unless it is part of the food. No text, no hands, no people.';
+  const saved = (buf, ext) => {
+    photoCount.n++;
+    const file = 'gen-' + crypto.randomBytes(8).toString('hex') + ext;
+    fs.writeFileSync(path.join(UPLOAD_DIR, file), buf);
+    return '/uploads/' + file;
+  };
+  if (GEMINI_KEY()) {
+    const img = await geminiImage(prompt + ' Plain white background.');
+    return saved(img.buf, img.ext);
+  }
   const call = extra => fetch(`${process.env.OPENAI_BASE_URL || 'https://api.openai.com'}/v1/images/generations`, {
     method: 'POST', signal: AbortSignal.timeout(180000),
     headers: { Authorization: `Bearer ${OPENAI_KEY()}`, 'Content-Type': 'application/json' },
@@ -291,10 +305,39 @@ async function makeFoodPhoto(name) {
   if (!r.ok) throw new Error(`OpenAI ${r.status}: ${(await r.text()).slice(0, 300)}`);
   const b64 = ((await r.json()).data || [])[0]?.b64_json;
   if (!b64) throw new Error('OpenAI sent back no picture');
-  photoCount.n++;
-  const file = 'gen-' + crypto.randomBytes(8).toString('hex') + '.webp';
-  fs.writeFileSync(path.join(UPLOAD_DIR, file), Buffer.from(b64, 'base64'));
-  return '/uploads/' + file;
+  return saved(Buffer.from(b64, 'base64'), '.webp');
+}
+
+// Gemini moved image generation to the Interactions API; older keys and models still answer
+// generateContent. Try the new one first and fall back if the endpoint or model isn't there.
+async function geminiImage(prompt) {
+  const base = (process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com') + '/v1beta';
+  const headers = { 'x-goog-api-key': GEMINI_KEY(), 'Content-Type': 'application/json' };
+  const post = (url, body) => fetch(url, { method: 'POST', signal: AbortSignal.timeout(180000), headers, body: JSON.stringify(body) });
+  let r = await post(base + '/interactions', {
+    model: GEMINI_IMAGE_MODEL, input: prompt,
+    response_format: { type: 'image', mime_type: 'image/jpeg', aspect_ratio: '1:1', image_size: '1K' },
+  });
+  if (r.status === 404 || r.status === 400) {
+    const first = (await r.text().catch(() => '')).slice(0, 200);
+    r = await post(`${base}/models/${encodeURIComponent(GEMINI_IMAGE_MODEL)}:generateContent`, {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '1:1' } },
+    });
+    if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 300)} (first try: ${first})`);
+  } else if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  const img = findImage(await r.json());
+  if (!img) throw new Error('Gemini sent back no picture (it may have refused the name)');
+  const ext = /png/.test(img.mime) ? '.png' : /webp/.test(img.mime) ? '.webp' : '.jpg';
+  return { buf: Buffer.from(img.data, 'base64'), ext };
+}
+// The two Gemini APIs put the picture in different places; find the first base64 image anywhere.
+function findImage(o, depth = 0) {
+  if (!o || typeof o !== 'object' || depth > 12) return null;
+  const mime = o.mime_type || o.mimeType;
+  if (typeof o.data === 'string' && o.data.length > 100 && /^image\//.test(mime || '')) return { data: o.data, mime };
+  for (const v of Object.values(o)) { const f = findImage(v, depth + 1); if (f) return f; }
+  return null;
 }
 
 // ---------- school lunch from Nutrislice ----------
@@ -665,7 +708,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin/')) {
       if (!ADMIN_PIN) return send(res, 503, { error: 'Set the ADMIN_PIN variable to use admin' });
       if (!isAdmin(req)) return send(res, 401, { error: 'Wrong PIN' });
-      if (p === '/api/admin/menu' && req.method === 'GET') return send(res, 200, { menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date, today: todayISO(), voices: VOICES, tts: !!ELEVEN_KEY(), menuSync, defaultNutrislice: DEFAULT_NUTRISLICE, defaultTrickWords: TRICK_WORDS, photoMaker: !!OPENAI_KEY(), learning: { ...learningPublic(getMenu()), detail: getLearning().words, mathDetail: getLearning().math || {}, gift: giftStickers(getLearning()) } });
+      if (p === '/api/admin/menu' && req.method === 'GET') return send(res, 200, { menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date, today: todayISO(), voices: VOICES, tts: !!ELEVEN_KEY(), menuSync, defaultNutrislice: DEFAULT_NUTRISLICE, defaultTrickWords: TRICK_WORDS, photoMaker: photoMakerOn(), learning: { ...learningPublic(getMenu()), detail: getLearning().words, mathDetail: getLearning().math || {}, gift: giftStickers(getLearning()) } });
       if (p === '/api/admin/menu-sync' && req.method === 'POST') { const r = await syncSchoolMenu(); warmVoices(); return send(res, 200, { ...r, menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date }); }
       if (p === '/api/admin/menu' && req.method === 'PUT') {
         const m = await readBody(req);

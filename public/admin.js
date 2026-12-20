@@ -93,7 +93,7 @@
   const SPARKLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
   const makeBtn = () => `<button class="icon ghost make-photo" data-f="gen" title="Make a photo" aria-label="Make a photo">${SPARKLE}</button>`;
   async function makePhoto(item, btn) {
-    if (!photoMaker) return toast('To make photos, add OPENAI_API_KEY in Railway.');
+    if (!photoMaker) return toast('To make photos, add GEMINI_API_KEY in Railway.');
     if (!(item.name || '').trim()) return toast('Type the name first.');
     if (item.image && !confirm(`Replace the photo of ${item.name} with a new one?`)) return;
     btn.disabled = true; btn.classList.add('busy'); toast(`Making a photo of ${item.name}... (about 20 seconds)`);
