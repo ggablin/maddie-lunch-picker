@@ -511,8 +511,10 @@
   }
   // Shared tap handling for "find the right tile" games. These tiles are deliberately not read-along
   // (no data-read): TT says the answer, so lighting it up would give it away.
-  function quiz({ target, isRight, trick, next, reveal }) {
+  // game/q go to the parents' report card with the answer and any wrong taps.
+  function quiz({ target, isRight, trick, next, reveal, game, q }) {
     let misses = 0, over = false;
+    const wrong = [], tileLabel = el => (el.querySelector(':scope > span:not(.tile-pic)') || el).textContent.trim();
     const tiles = [...app.querySelectorAll('.tile')];
     tiles.forEach(el => el.onclick = () => {
       if (over) return;
@@ -527,9 +529,10 @@
         tiles.forEach(t => t !== el && t.classList.add('dim'));
         const yay = line('right');
         say([target, yay]); later(() => ttSay(yay), 400);
-        finish(trick ? [{ word: trick, firstTry: misses === 0 }] : [], next);
+        finish([{ word: trick || undefined, firstTry: misses === 0, game, q, answer: target, wrong }], next);
       } else {
         misses++; sfx.no(); ttDo('encourage');
+        if (!wrong.includes(tileLabel(el))) wrong.push(tileLabel(el));
         el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
         const again = line('tryAgain');
         say([again, target]); ttSay(again);
@@ -596,7 +599,7 @@
       chFrame(ctx.section === 'start' ? "Today's word!" : 'Find the word!', [line(ctx.section === 'start' ? 'todayWord' : 'findWord'), target],
         `<div class="tiles n${n}">${opts.map((w, i) => `<button class="tile" style="--i:${i}" data-v="${esc(w)}">${esc(w)}</button>`).join('')}</div>`);
       prefetch([target, line('right'), line('tryAgain')]);
-      quiz({ target, isRight: v => v === target, trick: target, next });
+      quiz({ target, isRight: v => v === target, trick: target, next, game: 'word', q: `${ctx.section === 'start' ? "Today's word" : 'Find the word'}: "${target}"` });
     },
 
     find(ctx, next) {
@@ -606,7 +609,7 @@
         `<div class="tiles food n${opts.length}">${opts.map((it, i) => `<button class="tile" style="--i:${i}" data-v="${esc(it.id)}">
           <span class="tile-pic" hidden>${artFor(it)}</span><span>${esc(it.name)}</span></button>`).join('')}</div>`);
       // Second miss: the right tile glows and shows its picture.
-      quiz({ target: target.name, isRight: v => v === target.id, next, reveal: el => { const p = el.querySelector('.tile-pic'); if (p) p.hidden = false; } });
+      quiz({ target: target.name, isRight: v => v === target.id, next, game: 'find', q: `Find the food name "${target.name}" (no pictures)`, reveal: el => { const p = el.querySelector('.tile-pic'); if (p) p.hidden = false; } });
     },
 
     match(ctx, next) {
@@ -618,6 +621,7 @@
         </div>`);
       prefetch(set.map(i => i.name));
       let sel = null, matched = 0, misses = 0;
+      const wrongBy = {}, nameOf = id => (set.find(i => i.id === id) || {}).name;
       const all = [...app.querySelectorAll('.mt')];
       const partner = el => all.find(x => x.dataset.side !== el.dataset.side && x.dataset.id === el.dataset.id);
       // Try a word against a picture. Returns true when they match.
@@ -631,11 +635,13 @@
           if (matched === set.length) {
             const d = line('matchDone');
             say(d, { queue: true }); later(() => { ttDo('jump'); ttSay(d); }, 600);
-            finish([], next);
+            finish(set.map(it => ({ game: 'match', q: `Match "${it.name}" to its picture`, answer: it.name,
+              wrong: (wrongBy[it.id] || []).map(n => n + ' picture'), firstTry: !(wrongBy[it.id] || []).length })), next);
           }
           return true;
         }
         misses++; sfx.no(); ttDo('encourage');
+        (wrongBy[w.dataset.id] = wrongBy[w.dataset.id] || []).push(nameOf(p.dataset.id));
         p.classList.remove('shake'); void p.offsetWidth; p.classList.add('shake');
         if (misses >= 2) partner(w).classList.add('hint');   // show where this word goes
         const a = line('tryAgain'); say(a); ttSay(a);
@@ -677,7 +683,8 @@
         </div>`);
       prefetch([...blanks.map(i => sayTok(toks[i].v)), text, line('readIt')]);
       const slots = [...app.querySelectorAll('.slot')], tiles = [...app.querySelectorAll('.tile')];
-      const results = [], misses = {};
+      const results = [], misses = {}, tried = {};
+      const blankText = i => toks.map((t, j) => (j === i ? '___' : t.v)).join(' ') + '.';
       // Put a word tile into a blank. Returns true when it belongs there.
       function place(el, slot) {
         if (el.classList.contains('used') || slot.classList.contains('filled')) return false;
@@ -686,7 +693,7 @@
           slot.textContent = want.v; slot.classList.add('filled');
           el.classList.add('used'); tiles.forEach(t => t.classList.remove('hint')); slots.forEach(sl => sl.classList.remove('hint'));
           sfx.tap(); say(sayTok(want.v));
-          results.push({ word: trickOf(want.v), firstTry: !misses[i] });
+          results.push({ word: trickOf(want.v), firstTry: !misses[i], game: 'sentence', q: blankText(i), answer: want.v, wrong: tried[i] || [] });
           if (slots.every(sl => sl.classList.contains('filled'))) {
             sfx.yes(); ttDo('jump');
             const r = line('readIt'); ttSay(r);
@@ -697,6 +704,7 @@
           return true;
         }
         misses[i] = (misses[i] || 0) + 1; sfx.no();
+        (tried[i] = tried[i] || []).push(el.dataset.v);
         el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
         say(sayTok(el.dataset.v));   // hear what she tried
         if (misses[i] >= 2) {
@@ -722,7 +730,8 @@
   let lastNum = { count: 0, next: 0, add: '', sub: '' };
   // Number tiles she drags into one answer box (or taps). Wrong ones wiggle and TT says the number she tried;
   // after two misses the right tile glows.
-  function numAnswer({ answer, opts, slot, skill, next, onRight }) {
+  function numAnswer({ answer, opts, slot, skill, next, onRight, q }) {
+    const wrong = [];
     const wrap = app.querySelector('.num-tiles');
     wrap.innerHTML = opts.map((n, i) => `<button class="tile num" style="--i:${i}" data-v="${n}">${n}</button>`).join('');
     const tiles = [...wrap.querySelectorAll('.tile')];
@@ -737,10 +746,11 @@
         const yay = line('mathRight');
         say([String(answer), yay]); later(() => ttSay(yay), 400);
         if (onRight) onRight();
-        finish([{ skill, firstTry: misses === 0 }], next);
+        finish([{ skill, firstTry: misses === 0, game: skill, q, answer: String(answer), wrong }], next);
         return true;
       }
       misses++; sfx.no(); ttDo('encourage');
+      if (!wrong.includes(el.dataset.v)) wrong.push(el.dataset.v);
       el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
       const again = line('tryAgain');
       say([el.dataset.v, again]); ttSay(again);
@@ -795,7 +805,7 @@
         counted++; el.classList.add('on'); el.querySelector('b').innerHTML = '&#10003;'; sfx.tap();
         if (counted === n) say(line('countFind'));
       });
-      numAnswer({ answer: n, opts: numOpts(n, wrong), slot: app.querySelector('.num-slot'), skill: 'count', next });
+      numAnswer({ answer: n, opts: numOpts(n, wrong), slot: app.querySelector('.num-slot'), skill: 'count', next, q: `Count the ${food.name}${scatter ? ' (mixed up)' : ''}` });
     },
 
     next(ctx, next) {
@@ -817,7 +827,7 @@
         <div class="train">${ICON.train}${cars.map((c,i) => `<div class="car${c >= 100 ? ' wide-number' : ''}" style="--index:${i}">${c === null ? '<span class="num-slot"></span>' : c}</div>`).join('')}</div>
         <div class="num-row"><div class="tiles num-tiles"></div></div>`, 'Math');
       prefetch([q, String(answer), line('mathRight'), line('tryAgain')]);
-      numAnswer({ answer, opts: numOpts(answer, wrong), slot: app.querySelector('.num-slot'), skill: 'next', next,
+      numAnswer({ answer, opts: numOpts(answer, wrong), slot: app.querySelector('.num-slot'), skill: 'next', next, q,
         onRight: () => app.querySelector('.train').classList.add('solved') });
     },
 
@@ -833,7 +843,7 @@
         <div class="add-row">${left}<span class="op">+</span>${picGroup(food, b)}<span class="op">=</span><span class="num-slot"></span></div>
         <div class="num-row"><div class="tiles num-tiles"></div></div>`, 'Math');
       prefetch([q, String(answer), line('mathRight'), line('tryAgain')]);
-      numAnswer({ answer, opts: numOpts(answer, nearMiss(answer, 1, 10)), slot: app.querySelector('.num-slot'), skill: 'add', next });
+      numAnswer({ answer, opts: numOpts(answer, nearMiss(answer, 1, 10)), slot: app.querySelector('.num-slot'), skill: 'add', next, q: `${a} + ${b} = ?` });
     },
 
     // "Maddie has 5 snacks. TT eats 2. How many are left?" Two of them fly into TT's mouth and leave outlines behind.
@@ -857,7 +867,7 @@
           flyToTT(el); el.classList.add('eaten');
         }, k * 500));
       }, 2200);
-      numAnswer({ answer, opts: numOpts(answer, nearMiss(answer, 0, 10)), slot: app.querySelector('.num-slot'), skill: 'sub', next });
+      numAnswer({ answer, opts: numOpts(answer, nearMiss(answer, 0, 10)), slot: app.querySelector('.num-slot'), skill: 'sub', next, q: `${n} take away ${m} = ? (TT eats ${m})` });
     },
   });
 

@@ -2,169 +2,335 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Lunch menu admin</title>
+  <title>Lunch Picker - parents</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#fff4dd">
+  <meta name="theme-color" content="#fff6e7">
+  <meta name="color-scheme" content="light">
   <link rel="icon" href="/icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
-    :root { --ink: #2b2420; --muted: #7a6f66; --line: #e7ddd0; --bg: #fbf7f1; --card: #fff; --accent: #e8702a; --go: #2a9d50; --bad: #c73b3b; }
+    :root { --ink: #3d2b1f; --muted: #7a6a5e; --line: #eadfd2; --hair: #f1e9df; --bg: #fff6e7; --card: #fff; --accent: #e8702a; --brown: #88421e;
+      --go: #268a52; --bad: #c73b3b; --fun: 'Fredoka', 'Avenir Next Rounded', 'Arial Rounded MT Bold', system-ui, sans-serif;
+      --reading: #257de0; --math: #f47230; --good: #268a52; --critical: #c73b3b; }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
-    header { position: sticky; top: 0; z-index: 5; background: rgba(251, 247, 241, .94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); padding: max(12px, env(safe-area-inset-top)) 16px 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-    header h1 { font-size: 19px; margin: 0 auto 0 0; }
-    main { max-width: 860px; margin: 0 auto; padding: 16px 16px 80px; }
-    section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 0 0 16px; }
-    h2 { font-size: 17px; margin: 0 0 4px; }
+    body { margin: 0; color: var(--ink); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      background: repeating-linear-gradient(0deg, #f89aab1c 0 10px, transparent 10px 20px), repeating-linear-gradient(90deg, #f89aab1c 0 10px, transparent 10px 20px), var(--bg); background-attachment: fixed; }
+    header { position: sticky; top: 0; z-index: 10; background: rgba(255, 246, 231, .94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
+    .top { max-width: 980px; margin: 0 auto; padding: 10px 16px 4px; display: flex; gap: 10px; align-items: center; }
+    .top h1 { font: 700 21px/1.1 var(--fun); color: var(--brown); margin: 0 auto 0 0; display: flex; align-items: center; gap: 10px; }
+    .top h1 img { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px #7a40252e; object-fit: cover; }
+    nav.tabs { max-width: 980px; margin: 0 auto; padding: 0 10px; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+    nav.tabs::-webkit-scrollbar { display: none; }
+    nav.tabs a { font: 600 15px/1 var(--fun); color: var(--muted); text-decoration: none; padding: 12px 14px 13px; border-bottom: 3px solid transparent; white-space: nowrap; display: flex; gap: 7px; align-items: center; }
+    nav.tabs a svg { width: 18px; height: 18px; }
+    nav.tabs a.on { color: var(--brown); border-bottom-color: var(--accent); }
+    nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 8px; }
+    main { max-width: 980px; margin: 0 auto; padding: 18px 16px 90px; }
+    .panel[hidden] { display: none; }
+    .panel-head { margin: 4px 2px 14px; }
+    .panel-head h2 { font: 700 24px/1.15 var(--fun); color: var(--brown); margin: 0 0 4px; }
+    .panel-head p { margin: 0; color: var(--muted); font-size: 15px; }
+    section { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin: 0 0 16px; box-shadow: 0 2px 0 #efdfcf; }
+    section h3 { font: 600 18px/1.2 var(--fun); margin: 0 0 4px; color: var(--ink); }
     .hint { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
-    button, .btn { font: inherit; font-weight: 600; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 9px 14px; cursor: pointer; min-height: 42px; }
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .cols > section { margin: 0; }
+    button, .btn { font: inherit; font-weight: 600; border-radius: 11px; border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 9px 14px; cursor: pointer; min-height: 42px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     button.ghost { border-color: transparent; background: transparent; color: var(--muted); }
-    button:disabled { opacity: .5; }
+    button:disabled { opacity: .45; cursor: default; }
     textarea { font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; width: 100%; min-height: 90px; color: var(--ink); }
     .stars { color: #e0a20f; letter-spacing: 2px; white-space: nowrap; }
-    input[type=text], input[type=password], select { font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; background: #fff; min-height: 42px; width: 100%; color: var(--ink); }
-    .row { display: grid; grid-template-columns: 64px 1fr 150px auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+    input[type=text], input[type=password], input[type=number], select { font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; background: #fff; min-height: 42px; width: 100%; color: var(--ink); }
+    label { display: block; font-size: 14px; font-weight: 600; color: var(--muted); }
+    label > input, label > select, label > textarea { margin-top: 4px; }
+    .row { display: grid; grid-template-columns: 64px 1fr 150px auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--hair); }
     .row:first-of-type { border-top: 0; }
     .date-row .tools { display: flex; align-items: center; gap: 8px; }
     .make-photo svg { width: 20px; height: 20px; }
     .make-photo.busy svg { animation: spin 1s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    .artpick { display: flex; flex-direction: column; gap: 2px; font-size: 11px; font-weight: 600; color: var(--muted, #8a7a6a); }
+    .artpick { display: flex; flex-direction: column; gap: 2px; font-size: 11px; font-weight: 600; color: var(--muted); }
     .row.off .thumb, .row.off input[type=text] { opacity: .4; }
-    .thumb { width: 64px; height: 52px; border-radius: 8px; background: #fff8e8; border: 1px solid var(--line); display: grid; place-items: center; overflow: hidden; cursor: pointer; position: relative; }
+    .thumb { width: 64px; height: 52px; border-radius: 10px; background: #fff8e8; border: 1px solid var(--line); display: grid; place-items: center; overflow: hidden; cursor: pointer; position: relative; }
     .thumb svg { width: 100%; height: 100%; }
     .thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .thumb img.food-art { object-fit: contain; }
     .tools { display: flex; gap: 6px; align-items: center; }
-    .switch { position: relative; width: 52px; height: 30px; flex: none; }
+    .switch { position: relative; width: 52px; height: 30px; flex: none; display: inline-block; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .switch span { position: absolute; inset: 0; background: #d9cfc3; border-radius: 99px; transition: .15s; cursor: pointer; }
     .switch span::after { content: ""; position: absolute; width: 24px; height: 24px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .15s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
     .switch input:checked + span { background: var(--go); }
     .switch input:checked + span::after { transform: translateX(22px); }
-    .icon { width: 42px; padding: 0; display: grid; place-items: center; }
+    .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .icon { width: 42px; padding: 0; }
     .icon svg { width: 20px; height: 20px; }
-    .date-row { display: grid; grid-template-columns: 112px 64px 1fr 150px auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+    .date-row { display: grid; grid-template-columns: 112px 64px 1fr 150px auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--hair); }
     .date-row .d { font-weight: 600; font-size: 14px; }
     .date-row .d small { display: block; color: var(--accent); font-weight: 700; }
     .date-row.noschool input[type=text], .date-row.noschool select, .date-row.noschool .thumb { opacity: .35; pointer-events: none; }
-    label.chk { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--muted); white-space: nowrap; }
-    .settings { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center; }
+    label.chk { display: flex; gap: 8px; align-items: center; font-size: 15px; color: var(--ink); white-space: nowrap; }
+    .settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: end; margin-bottom: 12px; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    td, th { text-align: left; padding: 8px 6px; border-top: 1px solid var(--line); vertical-align: top; }
-    th { color: var(--muted); font-weight: 600; border-top: 0; }
-    .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 12px; font-weight: 600; opacity: 0; transition: .2s; pointer-events: none; max-width: 90vw; }
+    td, th { text-align: left; padding: 8px 6px; border-top: 1px solid var(--hair); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; border-top: 0; font-size: 13px; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .table-wrap { overflow-x: auto; }
+    .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 12px; font-weight: 600; opacity: 0; transition: .2s; pointer-events: none; max-width: 90vw; z-index: 30; }
     .toast.show { opacity: 1; }
     .dirty { color: var(--accent); font-weight: 700; font-size: 14px; }
-    #login { max-width: 360px; margin: 18vh auto; text-align: center; }
+    #login { max-width: 360px; margin: 16vh auto; text-align: center; background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 26px; }
+    #login h2 { font: 700 24px var(--fun); color: var(--brown); margin: 10px 0 4px; }
+    #login img { width: 84px; height: 84px; border-radius: 50%; border: 5px solid #fff; box-shadow: 0 2px 8px #7a402533; object-fit: cover; }
     #login input { text-align: center; font-size: 22px; letter-spacing: .2em; margin: 12px 0; }
-    @media (max-width: 640px) {
+    pre.hint { white-space: pre-wrap; margin: 10px 0 0; }
+    a { color: var(--brown); font-weight: 600; }
+    a.btn { font-weight: 600; color: var(--ink); }
+
+    /* Today */
+    .next-card { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; }
+    .status { display: inline-flex; align-items: center; gap: 6px; font: 600 14px/1 var(--fun); padding: 7px 11px; border-radius: 99px; }
+    .status svg { width: 16px; height: 16px; }
+    .status.ok { background: #e3f5ea; color: #1f6b41; }
+    .status.wait { background: #fff0d6; color: #8a5a00; }
+    .picks { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    .pick { display: flex; align-items: center; gap: 8px; background: #fffaf2; border: 1px solid var(--line); border-radius: 14px; padding: 6px 12px 6px 6px; font-weight: 600; }
+    .pick .ph { width: 44px; height: 44px; border-radius: 10px; background: #fff3df; display: grid; place-items: center; overflow: hidden; }
+    .pick .ph img, .pick .ph svg { width: 100%; height: 100%; object-fit: contain; }
+    .pick small { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+
+    /* Report card */
+    .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 0 0 14px; }
+    .seg { display: inline-flex; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
+    .seg button { min-height: 36px; border: 0; border-radius: 9px; padding: 6px 12px; font-size: 14px; color: var(--muted); background: transparent; }
+    .seg button.on { background: var(--brown); color: #fff; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0 0 16px; }
+    .kpi { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; box-shadow: 0 2px 0 #efdfcf; }
+    .kpi .k-label { font-size: 13px; color: var(--muted); font-weight: 600; }
+    .kpi .k-val { font: 700 30px/1.1 var(--fun); color: var(--ink); margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .kpi .k-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .kpi .delta-up { color: var(--good); font-weight: 700; }
+    .kpi .delta-down { color: var(--critical); font-weight: 700; }
+    .legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+    .legend i.box { width: 10px; height: 10px; border-radius: 3px; }
+    .chart { position: relative; }
+    .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+    .chart .grid line { stroke: #f0e7dd; stroke-width: 1; }
+    .chart .axis text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+    .chart .end-label { font-size: 12px; font-weight: 700; fill: var(--ink); }
+    .chart .hit { fill: transparent; cursor: crosshair; }
+    .chart .bar:hover, .chart .bar.hot { filter: brightness(1.12); }
+    .chart .xhair { stroke: #bfae9f; stroke-width: 1; }
+    .tip { position: absolute; pointer-events: none; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 18px #5a35202a; padding: 8px 10px; font-size: 13px; min-width: 150px; z-index: 5; opacity: 0; transition: opacity .1s; }
+    .tip.show { opacity: 1; }
+    .tip .t-head { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+    .tip .t-row { display: flex; align-items: center; gap: 8px; }
+    .tip .t-row i { width: 12px; height: 3px; border-radius: 2px; flex: none; }
+    .tip .t-row b { font-variant-numeric: tabular-nums; }
+    .tip .t-row span { color: var(--muted); }
+    .empty { text-align: center; color: var(--muted); padding: 26px 10px; }
+    .gbars { display: grid; gap: 10px; }
+    .gbar { display: grid; grid-template-columns: 170px 1fr 104px; gap: 10px; align-items: center; font-size: 14px; }
+    .gbar .track { height: 12px; background: #f6eee6; border-radius: 4px; position: relative; }
+    .gbar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; }
+    .gbar .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+    .gbar .val b { color: var(--ink); }
+    .gbar .kind { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; display: block; }
+    .words { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+    .wchip { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: #fffdf9; }
+    .wchip b { font-size: 17px; }
+    .wchip .wmeta { font-size: 12px; color: var(--muted); }
+    .wchip .wtrack { height: 6px; background: #f3e9df; border-radius: 3px; margin-top: 6px; overflow: hidden; }
+    .wchip .wtrack i { display: block; height: 6px; background: var(--reading); }
+    .qday { margin: 0 0 14px; }
+    .qday h4 { font: 600 15px/1.2 var(--fun); margin: 0 0 6px; color: var(--brown); display: flex; justify-content: space-between; gap: 10px; }
+    .qday h4 span { color: var(--muted); font-weight: 500; font-size: 13px; }
+    .q { display: grid; grid-template-columns: 24px 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid var(--hair); font-size: 14px; }
+    .q svg { width: 20px; height: 20px; margin-top: 1px; }
+    .q.ok svg { color: var(--good); }
+    .q.miss svg { color: var(--critical); }
+    .q .qg { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .q .qa { color: var(--muted); }
+    .q .qa b.r { color: var(--good); } .q .qa b.w { color: var(--critical); }
+    .levels { display: grid; gap: 8px; }
+    .lvl { display: grid; grid-template-columns: 130px 1fr; gap: 10px; font-size: 14px; align-items: center; }
+    .steps { display: flex; gap: 4px; }
+    .steps i { flex: 1; height: 10px; border-radius: 3px; background: #f1e7dc; }
+    .steps i.done { background: #f9b98c; } .steps i.now { background: var(--math); }
+    .lvl small { color: var(--muted); }
+
+    @media (max-width: 720px) {
+      .cols { grid-template-columns: 1fr; }
       .row { grid-template-columns: 56px 1fr auto; }
       .row .artpick { grid-column: 2 / 4; }
       .date-row { grid-template-columns: 1fr 56px; }
       .date-row input[type=text], .date-row .artpick { grid-column: 1 / 3; }
-      .settings { grid-template-columns: 1fr; }
+      .gbar { grid-template-columns: 1fr 80px; }
+      .gbar .track { grid-column: 1 / 3; grid-row: 2; }
+      .next-card { grid-template-columns: 1fr; }
+      nav.tabs a { padding: 11px 10px 12px; font-size: 14px; }
+      nav.tabs a svg { display: none; }
     }
   </style>
 </head>
 <body>
   <div id="login" hidden>
+    <img src="/tt-photo.jpg" alt="">
     <h2>Parents only</h2>
     <p class="hint">Enter the admin PIN.</p>
     <input id="pin" type="password" inputmode="numeric" autocomplete="off">
-    <button class="primary" id="go" style="width:100%">Open menu editor</button>
+    <button class="primary" id="go" style="width:100%">Open</button>
     <p><a href="/">Back to the kiosk</a></p>
   </div>
   <div id="ui" hidden>
     <header>
-      <h1>Lunch menu</h1>
-      <span class="dirty" id="dirty" hidden>Unsaved changes</span>
-      <a class="btn" href="/">Kiosk</a>
-      <button class="primary" id="save">Save</button>
+      <div class="top">
+        <h1><img src="/tt-photo.jpg" alt="">Lunch Picker</h1>
+        <span class="dirty" id="dirty" hidden>Unsaved changes</span>
+        <a class="btn" href="/">Kiosk</a>
+        <button class="primary" id="save" disabled>Save</button>
+      </div>
+      <nav class="tabs" id="tabs" aria-label="Sections">
+        <a href="#today" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/></svg>Today</a>
+        <a href="#menu" data-tab="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Menu</a>
+        <a href="#report" data-tab="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Report card</a>
+        <a href="#learning" data-tab="learning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2zM22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/></svg>Words &amp; math</a>
+        <a href="#settings" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
+      </nav>
     </header>
     <main>
-      <section>
-        <h2>School lunch</h2>
-        <p class="hint">The kiosk asks about the next school day. Lunches fill in automatically from the school's menu every few hours. Anything you change on a day by hand stays as you set it. Tick "No school" for days off. Tap a picture to use your own photo.</p>
-        <div class="settings" style="grid-template-columns: 1fr auto; margin-bottom: 6px">
-          <label>School menu link (Nutrislice) <input type="text" id="nutrisliceUrl" placeholder="https://district.nutrislice.com/menu/school-name/lunch"></label>
-          <button id="sync">Sync now</button>
-        </div>
-        <p class="hint" id="sync-status"></p>
-        <div id="school"></div>
-        <button id="more-days" class="ghost">Show more days</button>
-      </section>
-      <div id="lists"></div>
-      <section>
-        <h2>Settings</h2>
-        <div class="settings">
-          <label>Name <input type="text" id="kidName"></label>
-          <label class="chk"><span class="switch"><input type="checkbox" id="readAloud"><span></span></span> Read words aloud</label>
-          <label class="chk"><span class="switch"><input type="checkbox" id="sounds"><span></span></span> Tap sounds</label>
-        </div>
-      </section>
-      <section>
-        <h2>Reading</h2>
-        <div class="settings">
-          <label>Reading challenges <select id="challenges">
-            <option value="all">After every part of the menu</option>
-            <option value="ends">Just at the start and the end</option>
-            <option value="off">Off</option>
-          </select></label>
-        </div>
-        <p class="hint" id="wod"></p>
-        <label>Trick words (from her class list; separate with spaces or commas)
-          <textarea id="trickWords" spellcheck="false" autocapitalize="off"></textarea></label>
-        <button id="trick-reset" class="ghost">Use the kindergarten list</button>
-        <p class="hint">A word earns a star each night she reads it right on the first try, up to 3 stars.</p>
-        <div class="settings"><label>Gift stickers (on top of the ones she earns) <input type="number" id="gift" min="0" max="40" step="1" style="max-width:110px"></label>
-          <button id="gift-save" class="ghost">Give</button></div>
-        <p class="hint" id="gift-out"></p>
-        <table><thead><tr><th>Word</th><th>Stars</th><th>Right first try</th><th>Last seen</th></tr></thead><tbody id="progress"></tbody></table>
-      </section>
-      <section>
-        <h2>Math</h2>
-        <div class="settings">
-          <label>Math challenges <select id="math">
-            <option value="on">On (after fruit, treat and snack)</option>
-            <option value="off">Off (reading only)</option>
-          </select></label>
-          <label>Highest number in the number train <select id="mathMax">
-            <option value="20">20</option><option value="50">50</option><option value="99">99</option>
-          </select></label>
-        </div>
-        <p class="hint">Each game has 3 levels. Five right on the first try in a row moves her up a level; two misses in a row move her down.
-          A level earns a star each night she gets it right on the first try, and 3 stars on a level unlock a sticker.</p>
-        <table><thead><tr><th>Game</th><th>Level now</th><th>Stars by level</th><th>Right first try</th><th>Last played</th></tr></thead><tbody id="math-progress"></tbody></table>
-      </section>
-      <section>
-        <h2>TT's voice</h2>
-        <p class="hint" id="tts-status"></p>
-        <div class="settings">
-          <label>Regular voice <select id="ttVoice"></select></label>
-          <label class="chk"><span class="switch"><input type="checkbox" id="wiseguy"><span></span></span> Wiseguy mode</label>
-          <label>Wiseguy voice <select id="wiseguyVoice"></select></label>
-        </div>
-        <p class="hint">Wiseguy mode swaps TT's lines too ("Fuhgeddaboudit. We pack our own."). New words are recorded the first time they are needed, or all at once with the button below.</p>
-        <button id="warm">Record all of TT's lines now</button>
-        <pre id="warm-out" class="hint" style="white-space:pre-wrap"></pre>
-      </section>
-      <section>
-        <h2>Notifications</h2>
-        <p class="hint">Sends a test message to every channel set up on the server.</p>
-        <button id="test">Send test message</button>
-        <pre id="test-out" class="hint" style="white-space:pre-wrap"></pre>
-      </section>
-      <section>
-        <h2>Order history</h2>
-        <p class="hint" id="order-lock">She can order once per lunch day. After that the kiosk shows her order and only the games.</p>
-        <button id="unlock" hidden>Let her pick again</button>
-        <table><thead><tr><th>For</th><th>Lunch</th><th>Snack</th><th>Placed</th></tr></thead><tbody id="orders"></tbody></table>
-      </section>
+      <!-- ===== Today ===== -->
+      <div class="panel" id="panel-today">
+        <div class="panel-head"><h2>Today</h2><p id="today-sub"></p></div>
+        <section>
+          <div class="next-card">
+            <div>
+              <h3 id="next-title">Next lunch</h3>
+              <div id="next-status"></div>
+              <div class="picks" id="next-picks"></div>
+            </div>
+            <div><button id="unlock" hidden>Let her pick again</button></div>
+          </div>
+          <p class="hint" id="order-lock" style="margin:12px 0 0">She can order once per lunch day. After that the kiosk shows her order and only the games.</p>
+        </section>
+        <section>
+          <h3>Today's games</h3>
+          <div id="today-report"><p class="hint">Loading...</p></div>
+        </section>
+        <section>
+          <h3>Order history</h3>
+          <div class="table-wrap"><table><thead><tr><th>For</th><th>Lunch</th><th>Snack</th><th>Placed</th></tr></thead><tbody id="orders"></tbody></table></div>
+        </section>
+      </div>
+
+      <!-- ===== Menu ===== -->
+      <div class="panel" id="panel-menu" hidden>
+        <div class="panel-head"><h2>Menu</h2><p>What the kiosk offers. Changes go live when you tap Save.</p></div>
+        <section>
+          <h3>School lunch</h3>
+          <p class="hint">The kiosk asks about the next school day. Lunches fill in automatically from the school's menu every few hours. Anything you change on a day by hand stays as you set it. Tick "No school" for days off. Tap a picture to use your own photo.</p>
+          <div class="settings" style="grid-template-columns: 1fr auto">
+            <label>School menu link (Nutrislice) <input type="text" id="nutrisliceUrl" placeholder="https://district.nutrislice.com/menu/school-name/lunch"></label>
+            <button id="sync">Sync now</button>
+          </div>
+          <p class="hint" id="sync-status"></p>
+          <div id="school"></div>
+          <button id="more-days" class="ghost">Show more days</button>
+        </section>
+        <div id="lists"></div>
+      </div>
+
+      <!-- ===== Report card ===== -->
+      <div class="panel" id="panel-report" hidden>
+        <div class="panel-head"><h2>Report card</h2><p>Every reading and math question she has answered on the kiosk.</p></div>
+        <div id="report"><p class="hint">Loading...</p></div>
+      </div>
+
+      <!-- ===== Words & math ===== -->
+      <div class="panel" id="panel-learning" hidden>
+        <div class="panel-head"><h2>Words &amp; math</h2><p>What the games ask about and how she earns stars and stickers.</p></div>
+        <section>
+          <h3>Reading</h3>
+          <div class="settings">
+            <label>Reading challenges <select id="challenges">
+              <option value="all">After every part of the menu</option>
+              <option value="ends">Just at the start and the end</option>
+              <option value="off">Off</option>
+            </select></label>
+          </div>
+          <p class="hint" id="wod"></p>
+          <label>Trick words (from her class list; separate with spaces or commas)
+            <textarea id="trickWords" spellcheck="false" autocapitalize="off"></textarea></label>
+          <button id="trick-reset" class="ghost">Use the kindergarten list</button>
+          <p class="hint">A word earns a star each night she reads it right on the first try, up to 3 stars.</p>
+          <div class="table-wrap"><table><thead><tr><th>Word</th><th>Stars</th><th>Right first try</th><th>Last seen</th></tr></thead><tbody id="progress"></tbody></table></div>
+        </section>
+        <section>
+          <h3>Math</h3>
+          <div class="settings">
+            <label>Math challenges <select id="math">
+              <option value="on">On (after fruit, treat and snack)</option>
+              <option value="off">Off (reading only)</option>
+            </select></label>
+            <label>Highest number in the number train <select id="mathMax">
+              <option value="20">20</option><option value="50">50</option><option value="99">99</option>
+            </select></label>
+          </div>
+          <p class="hint">Each game has 3 levels. Five right on the first try in a row moves her up a level; two misses in a row move her down.
+            A level earns a star each night she gets it right on the first try, and 3 stars on a level unlock a sticker.</p>
+          <div class="table-wrap"><table><thead><tr><th>Game</th><th>Level now</th><th>Stars by level</th><th>Right first try</th><th>Last played</th></tr></thead><tbody id="math-progress"></tbody></table></div>
+        </section>
+        <section>
+          <h3>Stickers</h3>
+          <p class="hint" id="gift-out"></p>
+          <div class="settings" style="grid-template-columns: minmax(0, 260px) auto; justify-content: start">
+            <label>Gift stickers (on top of the ones she earns) <input type="number" id="gift" min="0" max="40" step="1"></label>
+            <button id="gift-save">Give</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- ===== Settings ===== -->
+      <div class="panel" id="panel-settings" hidden>
+        <div class="panel-head"><h2>Settings</h2></div>
+        <section>
+          <h3>Kiosk</h3>
+          <div class="settings">
+            <label>Name <input type="text" id="kidName"></label>
+            <label class="chk"><span class="switch"><input type="checkbox" id="readAloud"><span></span></span> Read words aloud</label>
+            <label class="chk"><span class="switch"><input type="checkbox" id="sounds"><span></span></span> Tap sounds</label>
+          </div>
+        </section>
+        <section>
+          <h3>TT's voice</h3>
+          <p class="hint" id="tts-status"></p>
+          <div class="settings">
+            <label>Regular voice <select id="ttVoice"></select></label>
+            <label>Wiseguy voice <select id="wiseguyVoice"></select></label>
+            <label class="chk"><span class="switch"><input type="checkbox" id="wiseguy"><span></span></span> Wiseguy mode</label>
+          </div>
+          <p class="hint">Wiseguy mode swaps TT's lines too ("Fuhgeddaboudit. We pack our own."). New words are recorded the first time they are needed, or all at once with the button below.</p>
+          <button id="warm">Record all of TT's lines now</button>
+          <pre id="warm-out" class="hint"></pre>
+        </section>
+        <section>
+          <h3>Notifications</h3>
+          <p class="hint">Every order sends an email with her lunch and today's report card. The test sends that email (using her latest order) to every channel set up on the server.</p>
+          <div class="tools"><button id="test">Send test message</button><button id="preview">Preview the email</button></div>
+          <pre id="test-out" class="hint"></pre>
+        </section>
+      </div>
     </main>
   </div>
   <input type="file" id="file" accept="image/*" hidden>
   <div class="toast" id="toast"></div>
   <script src="/art.js"></script>
+  <script src="/admin-report.js"></script>
   <script src="/admin.js"></script>
 </body>
 </html>

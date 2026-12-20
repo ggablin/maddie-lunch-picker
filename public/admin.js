@@ -12,7 +12,30 @@
 
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
-  function setDirty(v = true) { dirty = v; $('dirty').hidden = !v; }
+  function setDirty(v = true) { dirty = v; $('dirty').hidden = !v; $('save').disabled = !v; }
+
+  // ---------- tabs: #today, #menu, #report, #learning, #settings ----------
+  const TABS = ['today', 'menu', 'report', 'learning', 'settings'];
+  function route() {
+    const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'today';
+    TABS.forEach(t => { $('panel-' + t).hidden = t !== tab; });
+    document.querySelectorAll('#tabs a').forEach(a => { const on = a.dataset.tab === tab; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    if ((tab === 'report' || tab === 'today') && menu) loadReport();
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', route);
+
+  // Report card data, fetched fresh each time the tab opens (she may have played since).
+  let reportBusy = false;
+  async function loadReport() {
+    if (reportBusy) return; reportBusy = true;
+    try {
+      const d = await api('/api/admin/report');
+      AdminReport.today($('today-report'), d);
+      if (!$('panel-report').hidden) AdminReport.render($('report'), d);
+    } catch (e) { $('report').innerHTML = `<section><p class="empty">${esc(e.message)}</p></section>`; }
+    reportBusy = false;
+  }
   window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
   async function api(path, opts = {}) {
@@ -42,7 +65,7 @@
     showSync(data.menuSync);
     menu.schoolLunch = menu.schoolLunch || {};
     $('login').hidden = true; $('ui').hidden = false;
-    render(); loadOrders(); setDirty(false);
+    render(); loadOrders(); setDirty(false); route();
   }
 
   // The built-in drawing shown only when an item has no photo. Labeled so it isn't mistaken for a menu item.
@@ -147,7 +170,7 @@
   // ---------- item lists ----------
   function renderLists() {
     $('lists').innerHTML = LISTS.map(L => `<section data-list="${L.key}">
-      <h2>${L.title}</h2>${L.hint ? `<p class="hint">${L.hint}</p>` : '<p class="hint">Switch off anything you are out of and it disappears from the kiosk.</p>'}
+      <h3>${L.title}</h3>${L.hint ? `<p class="hint">${L.hint}</p>` : '<p class="hint">Switch off anything you are out of and it disappears from the kiosk.</p>'}
       ${menu[L.key].map((it, i) => `<div class="row ${it.available === false ? 'off' : ''}" data-i="${i}">
         ${thumb(it)}
         <input type="text" data-f="name" value="${esc(it.name)}">
@@ -253,7 +276,7 @@
     $('save').disabled = true;
     try { await api('/api/admin/menu', { method: 'PUT', body: JSON.stringify(menu) }); setDirty(false); toast('Saved. The kiosk picks it up on its next order.'); }
     catch (e) { toast(e.message); }
-    $('save').disabled = false;
+    $('save').disabled = !dirty;
   };
 
   $('test').onclick = async () => {
@@ -274,10 +297,28 @@
     $('unlock').disabled = false;
   };
 
+  // An ordered item's picture, found by name in the menu (orders store names only).
+  function pickPic(list, name) {
+    const it = (menu[list] || []).find(x => x.name === name);
+    return it && (it.image || it.art) ? artFor(it) : '';
+  }
   async function loadOrders() {
     const orders = await api('/api/admin/orders');
     const next = orders.find(o => o.forDate === nextDay);
     $('unlock').hidden = !next;
+    const nd = new Date(nextDay + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    $('today-sub').textContent = new Date(today + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+    $('next-title').textContent = `Lunch for ${nd}`;
+    const OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    const WAIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+    $('next-status').innerHTML = next
+      ? `<span class="status ok">${OK}Ordered ${esc(new Date(next.placedAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }))}</span>`
+      : `<span class="status wait">${WAIT}Not ordered yet</span>`;
+    const sl = (menu.schoolLunch || {})[nextDay];
+    const picks = !next ? [] : next.buying ? [['School lunch', next.schoolLunch, artFor({ art: (sl && sl.art) || 'tray', image: sl && sl.image })]]
+      : [['Lunch', next.main, pickPic('mains', next.main)], ['Fruit', next.fruit, pickPic('fruits', next.fruit)], ['Treat', next.treat, pickPic('treats', next.treat)]];
+    if (next) picks.push(['Snack', next.snack, pickPic('snacks', next.snack)]);
+    $('next-picks').innerHTML = picks.filter(p => p[1]).map(([label, name, pic]) => `<div class="pick"><span class="ph">${pic}</span><span><small>${label}</small>${esc(name)}</span></div>`).join('');
     $('order-lock').textContent = next
       ? `She already ordered for ${new Date(nextDay + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}, so ordering is locked until the next school day.`
       : 'She can order once per lunch day. After that the kiosk shows her order and only the games.';
@@ -288,6 +329,17 @@
       <td>${new Date(o.placedAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</td></tr>`).join('')
       : '<tr><td colspan="4" class="hint">No orders yet.</td></tr>';
   }
+
+  // Show the order email as it looks right now, in a new tab.
+  $('preview').onclick = async () => {
+    const w = window.open('', '_blank');
+    try {
+      const r = await fetch('/api/admin/email-preview', { headers: { 'x-admin-pin': pin } });
+      if (!r.ok) throw new Error(`Error ${r.status}`);
+      const html = await r.text();
+      if (w) { w.document.open(); w.document.write(html); w.document.close(); } else toast('Allow pop-ups to see the preview.');
+    } catch (e) { if (w) w.close(); toast(e.message); }
+  };
 
   if (pin) load().catch(() => showLogin()); else showLogin();
 })();
