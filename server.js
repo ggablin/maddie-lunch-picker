@@ -22,6 +22,10 @@ const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const MENU_FILE = path.join(DATA_DIR, 'menu.json');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 const LEARN_FILE = path.join(DATA_DIR, 'learning.json');
+const ATTEMPTS_FILE = path.join(DATA_DIR, 'attempts.json');
+const report = require('./report.js');
+// Public address, for links and pictures in emails.
+const BASE_URL = (process.env.PUBLIC_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : 'http://localhost:' + (Number(process.env.PORT) || 3000))).replace(/\/$/, '');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const TZ = process.env.TZ_NAME || 'America/New_York';
 const ON_RAILWAY = !!process.env.RAILWAY_ENVIRONMENT;
@@ -93,7 +97,7 @@ function orderText(kid, order) {
   return `${kid}'s lunch for ${when}: ${lunch}. Snack: ${order.snack || 'none'}.`;
 }
 
-async function notify(subject, text) {
+async function notify(subject, text, html) {
   const results = [];
   const emails = (process.env.NOTIFY_EMAILS || '').split(',').map(s => s.trim()).filter(Boolean);
   if (process.env.RESEND_API_KEY && emails.length) {
@@ -102,7 +106,7 @@ async function notify(subject, text) {
         signal: AbortSignal.timeout(10000),
         method: 'POST',
         headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: process.env.NOTIFY_FROM || 'Lunch Picker <onboarding@resend.dev>', to: emails, subject, text }),
+        body: JSON.stringify({ from: process.env.NOTIFY_FROM || 'Lunch Picker <onboarding@resend.dev>', to: emails, subject, text, ...(html ? { html } : {}) }),
       });
       results.push({ channel: 'email', ok: r.ok, status: r.status, detail: r.ok ? undefined : (await r.text()).slice(0, 300) });
     } catch (e) { results.push({ channel: 'email', ok: false, detail: e.message }); }
@@ -371,6 +375,13 @@ async function syncSchoolMenu() {
 // ---------- reading progress ----------
 // learning.json: { words: { the: { seen, firstTry, days: [YYYY-MM-DD...], last } }, wod: { day, word } }
 // A word earns one star per day she reads it right on the first try, up to 3 stars.
+const getAttempts = () => { const a = readJson(ATTEMPTS_FILE, []); return Array.isArray(a) ? a : []; };
+// The order email: the lunch with pictures, plus today's report card from the question log.
+function orderEmail(kid, order, menu) {
+  const rep = report.dayReport(getAttempts(), todayISO(), getLearning());
+  const pics = orderPics(order, menu, (menu.schoolLunch || {})[order.forDate]);
+  return { rep, html: report.orderEmailHTML({ kid, order, when: longDate(order.forDate), pics, rep, base: BASE_URL }) };
+}
 const getLearning = () => { const L = readJson(LEARN_FILE, {}); L.words = L.words || {}; return L; };
 const starsMap = (L, words) => Object.fromEntries(words.map(w => [w, Math.min(3, ((L.words[w] || {}).days || []).length)]));
 // Today's word: one of the words with the fewest stars, the same all day so the whole evening agrees.
@@ -586,7 +597,9 @@ const server = http.createServer(async (req, res) => {
       const text = orderText(kid, order);
       // The order is saved, so answer the kiosk now and send the messages in the background.
       send(res, 200, { ok: true, order, text });
-      notify(`${kid}'s lunch order`, text)
+      let mail = null;
+      try { mail = orderEmail(kid, order, menu); } catch (e) { console.error('Order email build failed:', e.message); }
+      notify(`${kid}'s lunch order`, mail ? `${text}\n\n${report.reportText(mail.rep)}` : text, mail && mail.html)
         .then(results => console.log('Order', text, JSON.stringify(results)))
         .catch(e => console.error('Order notify failed:', e.message));
       return;
@@ -608,10 +621,14 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/learn' && req.method === 'POST') {
       const body = await readBody(req, 16 * 1024);
       const menu = getMenu(), words = trickWords(menu), L = getLearning(), day = todayISO();
-      const before = starsMap(L, words), mBefore = mathStars(L);
+      const before = starsMap(L, words), mBefore = mathStars(L), logged = [];
       for (const r of Array.isArray(body.results) ? body.results.slice(0, 20) : []) {
+        // Every answer goes in the question log for the report card, star or not.
+        const entry = report.cleanAttempt(r, day);
+        if (entry) logged.push(entry);
         if (r && MATH_SKILLS.includes(r.skill)) {
           const m = mathSkill(L, r.skill), cap = mathCap(menu, r.skill), lv = Math.min(m.level, cap);
+          if (entry) { entry.s = r.skill; entry.lv = lv; }
           m.seen = (m.seen || 0) + 1; m.last = day;
           if (r.firstTry === true) {
             m.firstTry = (m.firstTry || 0) + 1; m.miss = 0; m.streak = (m.streak || 0) + 1;
@@ -625,11 +642,13 @@ const server = http.createServer(async (req, res) => {
           continue;
         }
         if (!r || !words.includes(r.word)) continue;
+        if (entry) entry.w = r.word;
         const w = L.words[r.word] = L.words[r.word] || { seen: 0, firstTry: 0, days: [] };
         w.seen++; w.last = day;
         if (r.firstTry === true) { w.firstTry++; if (!w.days.includes(day)) w.days.push(day); }
       }
       writeJson(LEARN_FILE, L);
+      if (logged.length) writeJson(ATTEMPTS_FILE, getAttempts().concat(logged).slice(-report.LOG_MAX));
       const stars = starsMap(L, words), math = mathPublic(L, menu);
       const gained = [...words.filter(w => stars[w] > before[w]),
         ...MATH_SKILLS.flatMap(k => [0, 1, 2].filter(lv => math.stars[k][lv] > mBefore[k][lv]).map(lv => `math:${k}:${lv}`))];
@@ -660,6 +679,17 @@ const server = http.createServer(async (req, res) => {
         if (!ELEVEN_KEY()) return send(res, 400, { error: 'Set ELEVENLABS_API_KEY first' });
         return send(res, 200, await warmVoices());
       }
+      // Report card: the whole question log plus the star detail, for the admin charts.
+      if (p === '/api/admin/report' && req.method === 'GET') {
+        const m = getMenu(), L = getLearning();
+        return send(res, 200, { attempts: getAttempts(), today: todayISO(), kidName: m.kidName || 'Maddie', trickWords: trickWords(m),
+          words: L.words, math: L.math || {}, games: report.GAMES, levels: report.MATH_LEVELS, mathOn: mathOn(m), challenges: m.challenges || 'all' });
+      }
+      // What the order email looks like right now (her latest order, or a sample).
+      if (p === '/api/admin/email-preview' && req.method === 'GET') {
+        const m = getMenu(), last = getOrders().slice(-1)[0] || { forDate: nextSchoolDay(m).date, main: 'Turkey Sandwich', fruit: 'Apple Slices', treat: 'Cookies', snack: 'Goldfish' };
+        return send(res, 200, orderEmail(m.kidName || 'Maddie', last, m).html, { 'Content-Type': 'text/html; charset=utf-8' });
+      }
       if (p === '/api/admin/orders' && req.method === 'GET') return send(res, 200, getOrders().slice().reverse());
       // Clear the order for the next school day so she can pick again (the kiosk unlocks on its next refresh).
       if (p === '/api/admin/order' && req.method === 'DELETE') {
@@ -688,7 +718,11 @@ const server = http.createServer(async (req, res) => {
         catch (e) { console.warn('Photo maker:', e.message); return send(res, 400, { error: e.message }); }
       }
       if (p === '/api/admin/test-notify' && req.method === 'POST') {
-        const results = await notify('Lunch Picker test', 'Test message from the lunch picker. If you see this, notifications work.');
+        // Uses her latest order (or a sample one) so the test looks like the real email.
+        const m = getMenu(), last = getOrders().slice(-1)[0] || { forDate: nextSchoolDay(m).date, main: 'Turkey Sandwich', fruit: 'Apple Slices', treat: 'Cookies', snack: 'Goldfish' };
+        let mail = null;
+        try { mail = orderEmail(m.kidName || 'Maddie', last, m); } catch (e) { console.error('Test email build failed:', e.message); }
+        const results = await notify('Lunch Picker test', 'Test message from the lunch picker. If you see this, notifications work.', mail && mail.html);
         return send(res, 200, { results });
       }
       return send(res, 404, { error: 'Unknown admin route' });

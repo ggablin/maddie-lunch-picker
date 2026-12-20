@@ -19,14 +19,24 @@ node server.js
 Open http://localhost:3000 (kiosk) and http://localhost:3000/admin (PIN `dev` locally).
 
 ## Parent admin (`/admin`)
+Tabs along the sticky header: **Today** (next lunch, order status, today's games, order history), **Menu** (school lunch and the item lists), **Report card**, **Words & math** (trick words, math settings, stickers) and **Settings** (name, sounds, TT's voice, notifications). The URL hash keeps the tab (`/admin#report`).
 - **School lunch:** type the lunch next to each date. Blank = she goes straight to packing. Tick **No school** for holidays and the kiosk skips that day (Friday dinner asks about Monday automatically).
 - **Out of something?** Flip its switch off and it disappears from the kiosk. Flip it back on when you restock.
 - **Photos:** tap any picture to use a real photo (snap the actual Funyuns bag). Real packaging is easier for a 5-year-old to recognize than a drawing.
 - **Hidden door on the iPad:** press and hold the orange "Hi Maddie!" sign for 2 seconds to open admin from the home-screen app.
-- **Order history** is at the bottom.
+- **Order history** is on the Today tab.
+
+## Report card
+Every reading and math question she answers is logged in `/data/attempts.json` (last 5,000): the game, the question, the right answer, the tiles she tried first, and whether she got it on the first try. Admin > **Report card** has:
+- 7 / 30 / 90 day / all-time ranges and an Everything / Reading / Math filter, which scope everything below them.
+- Stat tiles: first-try score (with the change from the period before), questions answered, reading and math scores, trick words learned.
+- Charts: first-try score by day (reading blue, math orange) and questions per day, with hover details and a daily numbers table.
+- First-try score by game, math levels, the trick words she misses most, and every question grouped by day (switch to show only misses).
+
+**Order email:** each order sends an HTML email in the sticker book style: her lunch with pictures, then today's report card (score, reading vs math, new stars, and each question she needed another try on, with the answer and what she tapped first). Texts and push get the same summary in one line. Admin > Settings > **Preview the email** shows it with her latest order.
 
 ## TT's voice (ElevenLabs)
-TT does all the talking in an ElevenLabs voice: Teddy Twinkle normally, Tony (a custom Jersey wiseguy voice) in **wiseguy mode** (admin > TT's voice). Wiseguy mode also swaps his lines, which live in `public/lines.js`.
+TT does all the talking in an ElevenLabs voice: Teddy Twinkle normally, Tony (a custom Jersey wiseguy voice) in **wiseguy mode** (admin > Settings > TT's voice). Wiseguy mode also swaps his lines, which live in `public/lines.js`.
 - Set `ELEVENLABS_API_KEY` on Railway (or in a local `.env`). Without it, TT uses the iPad's built-in voice.
 - Each phrase is generated once and saved in `/data/tts`, so it is only paid for the first time. On startup and after every admin save, the server records any new phrases for the active mode in the background (about 57 phrases; roughly 1,500 characters for a full set).
 - The server only sends TT's own lines and the words on the menu to ElevenLabs, and caps new recordings at 400 per day.
@@ -57,13 +67,13 @@ Maddie gets a short reading game before the menu starts and after each part of i
 
 Wrong taps wiggle; after two misses the answer glows, so she always finishes. Whenever TT talks, the matching words on screen light up one by one (read-along). A trick word earns a star each night she reads it right on the first try, up to 3; her stars are in **My words** on the welcome screen. Progress is saved in `learning.json` on the volume.
 
-**My lunchbox:** she starts with a TT sticker plus a gift of 3 more (change the gift in admin > Reading), and unlocks a new one every time a word reaches 3 stars (28 stickers). Every fifth one (star, heart, gem, crown, rainbow) is a special holographic sticker: rainbow sheen, multicolor glitter, a silvery glitter border, a sweeping glint and twinkling stars. On the My lunchbox screen she drags stickers onto her lunchbox, drags them around, taps to spin, and drags them off to peel them. Only one of each sticker can be on the lunchbox: stickers already on it look faded in the tray. Dragging a faded one moves the one on the box, and tapping it makes the one on the box wiggle while TT says it's already there. She can paint it one of six colors (purple to start). Her decorated lunchbox is the "Pack my lunch" picture. Saved in `learning.json`.
+**My lunchbox:** she starts with a TT sticker plus a gift of 3 more (change the gift in admin > Words & math), and unlocks a new one every time a word reaches 3 stars (28 stickers). Every fifth one (star, heart, gem, crown, rainbow) is a special holographic sticker: rainbow sheen, multicolor glitter, a silvery glitter border, a sweeping glint and twinkling stars. On the My lunchbox screen she drags stickers onto her lunchbox, drags them around, taps to spin, and drags them off to peel them. Only one of each sticker can be on the lunchbox: stickers already on it look faded in the tray. Dragging a faded one moves the one on the box, and tapping it makes the one on the box wiggle while TT says it's already there. She can paint it one of six colors (purple to start). Her decorated lunchbox is the "Pack my lunch" picture. Saved in `learning.json`.
 
-In admin (**Reading**): turn challenges to every section, start and end only, or off; paste her class's trick-word list; see each word's stars and today's word.
+In admin (**Words & math**): turn challenges to every section, start and end only, or off; paste her class's trick-word list; see each word's stars and today's word.
 
 ## Math challenges
 
-With math on (admin > Math, on by default), the reading game comes at the start and after lunch, and a math game comes after fruit, treat and snack:
+With math on (admin > Words & math, on by default), the reading game comes at the start and after lunch, and a math game comes after fruit, treat and snack:
 
 - **Count them:** pictures of the food she just picked. She counts them herself (TT stays quiet); tapping one marks it with a check so she can keep her place. Then she drags the number into the box.
 - **Number train:** "What comes after 46?" A train with one empty car; she drags the right number in. Wrong choices are the ones kids mix up: the other direction, the digits swapped (64), ten off, two off.
@@ -85,7 +95,7 @@ Each game has 3 levels (counting: 1-10 in ten frames, 1-10 scattered, 11-20 in t
    - `ELEVENLABS_API_KEY` (TT's voice)
    - `OPENAI_API_KEY` (optional): turns on the sparkle **Make a photo** button in admin, which creates a food photo for an item from its name (OpenAI `gpt-image-2.6-flare`, override with `OPENAI_IMAGE_MODEL`; capped at 25 photos a day).
    - Text messages via Twilio: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM=+1...` (your Twilio number), `NOTIFY_PHONES=+1...,+1...`. US numbers must be registered for texting (toll-free verification) before Twilio will deliver.
-   - Email via Resend: `RESEND_API_KEY`, `NOTIFY_EMAILS=you@x.com,wife@y.com`, `NOTIFY_FROM="Lunch Counter <lunch@your-verified-domain>"`
+   - Email via Resend: `RESEND_API_KEY`, `NOTIFY_EMAILS=you@x.com,wife@y.com`, `NOTIFY_FROM="Lunch Counter <lunch@your-verified-domain>"`. Pictures and links in the email use `RAILWAY_PUBLIC_DOMAIN` (set by Railway); set `PUBLIC_URL` to override.
    - and/or phone push via ntfy (free, no account): `NTFY_TOPIC=<long random string>`, then subscribe to that topic in the ntfy app on both phones.
 4. Generate a domain, open `/admin`, tap **Send test message**.
 
