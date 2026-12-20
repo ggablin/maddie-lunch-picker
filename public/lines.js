@@ -49,7 +49,7 @@
       stickerNew: 'Three stars! You unlocked a new sticker for your lunchbox!',
       stickerSparkly: 'Whoa! Three stars! You unlocked a special sparkly sticker! Look at it twinkle!',
       // Math challenges
-      countQ: ["Let's count! Tap each one.", 'How many do you see? Tap each one to count!'],
+      countQ: ["Let's count! How many do you see?", 'How many are there? Count them!'],
       countFind: 'So how many are there? Drag the number!',
       mathRight: ['You got it!', 'Great counting!', 'Number whiz!', 'Smart cookie!', 'Roar-some!'],
       mathStar: ['You earned a number star!', 'A new star for your numbers!'],
@@ -123,7 +123,7 @@
       lunchboxQ: ["Your lunchbox. Make it look good, kid. Drag the stickers on.", 'Every boss needs a nice lunchbox. Drag some stickers on there.'],
       stickerNew: ['Three stars! You got yourself a new sticker. Go decorate that lunchbox.', "Three stars! That's a new sticker for the lunchbox. You earned it."],
       stickerSparkly: ["Madonna mia! A sparkly sticker! That's the good stuff, kid. Only for the family.", 'Three stars! You got a sparkly one. Now that is a sticker with class.'],
-      countQ: ["Let's count the goods. Tap each one.", "How many we got here? Tap 'em and count."],
+      countQ: ["Let's count the goods. How many we got?", 'How many we got here? Count em up.'],
       countFind: ['So how many we got? Drag the number.', "Alright, how many? Drag the number over."],
       mathRight: ['Ayyy, you can count!', "That's the number. Very good.", 'Smart cookie!', "Nobody's foolin' you with numbers.", 'Numbers? You got a head for business.'],
       mathStar: ['A number star, kid! Nice.', "Another star. You're good with numbers."],
