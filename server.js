@@ -419,7 +419,7 @@ function learningPublic(menu) {
   const words = trickWords(menu), L = getLearning();
   return {
     challenges: ['all', 'ends', 'off'].includes(menu.challenges) ? menu.challenges : 'all', words, stars: starsMap(L, words), wordOfDay: wordOfDay(L, words),
-    math: mathPublic(L, menu), stickers: stickersUnlocked(L, words), lunchbox: Array.isArray(L.lunchbox) ? L.lunchbox : [], lunchboxColor: L.lunchboxColor || 'purple',
+    math: mathPublic(L, menu), stickers: stickersUnlocked(L, words), lunchbox: oneEach(Array.isArray(L.lunchbox) ? L.lunchbox : []), lunchboxColor: L.lunchboxColor || 'purple',
   };
 }
 
@@ -471,6 +471,9 @@ function rateLimited() {
 
 // ---------- menu shaping ----------
 const LISTS = ['mains', 'fruits', 'treats', 'snacks'];
+// Only one of each sticker on her lunchbox. If an old save has copies, keep the last one (it sits on top).
+const oneEach = items => items.filter((it, k) => !items.slice(k + 1).some(b => b && it && b.i === it.i));
+
 function publicMenu() {
   const menu = getMenu();
   const { date, isTomorrow } = nextSchoolDay(menu);
@@ -490,7 +493,25 @@ function publicMenu() {
     learning: learningPublic(menu),
   };
   for (const k of LISTS) out[k] = (menu[k] || []).filter(i => i.available !== false && i.name && i.name.trim()).map(({ id, name, art, image }) => ({ id, name: name.trim(), art, image }));
+  // One order per lunch: once she has sent one for this day, the kiosk shows it instead of the menu.
+  const o = getOrders().find(x => x.forDate === date);
+  out.ordered = o ? { placedAt: o.placedAt, items: orderPics(o, menu, entry) } : null;
   return out;
+}
+// What she ordered, with pictures, for the "your lunch is all set" screen. Orders store names, so match by name.
+function orderPics(o, menu, entry) {
+  const byName = (list, name) => {
+    const i = name && (menu[list] || []).find(x => x.name && x.name.trim() === name);
+    return name ? { name, art: i ? i.art : null, image: i ? i.image || null : null } : null;
+  };
+  let lunch = [];
+  if (o.buying) {
+    const togo = /^On the Go: /.test(o.schoolLunch || '') ? o.schoolLunch.slice(11) : null;
+    const t = togo && entry ? (entry.onTheGo || []).find(x => x.name === togo) : null;
+    lunch = [togo ? { name: togo, art: t ? t.art : 'tray', image: t ? t.image || null : null }
+      : { name: o.schoolLunch, art: (entry && entry.art) || 'tray', image: (entry && entry.image) || null }];
+  } else lunch = [byName('mains', o.main), byName('fruits', o.fruit), byName('treats', o.treat)];
+  return [...lunch, byName('snacks', o.snack)].filter(Boolean);
 }
 function validMenu(m) {
   if (!m || typeof m !== 'object') return 'Menu must be an object';
@@ -556,8 +577,9 @@ const server = http.createServer(async (req, res) => {
       // The kiosk was showing a different day's menu (left open overnight): make it reload.
       if (body.forDate && body.forDate !== pub.forDate) return send(res, 409, { error: 'The menu changed. Reloading.', forDate: pub.forDate });
       if (!order.buying && !order.main && !order.fruit && !order.treat && !order.snack) return send(res, 400, { error: 'Pick a lunch first' });
-      // One order per school day: a re-order replaces the earlier one.
-      const orders = getOrders().filter(o => o.forDate !== order.forDate);
+      // One order per school day. A parent can clear it in admin to let her pick again.
+      if (getOrders().some(o => o.forDate === order.forDate)) return send(res, 423, { error: 'Lunch is already ordered', locked: true, forDate: order.forDate });
+      const orders = getOrders();
       orders.push(order);
       writeJson(ORDERS_FILE, orders.slice(-500));
       const kid = pub.kidName;
@@ -576,8 +598,8 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req, 32 * 1024);
       const L = getLearning(), max = stickersUnlocked(L, trickWords(getMenu()));
       const num = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v) || 0));
-      L.lunchbox = (Array.isArray(body.items) ? body.items : []).slice(0, 60)
-        .filter(it => it && Number.isInteger(it.i) && it.i >= 0 && it.i < max)
+      L.lunchbox = oneEach((Array.isArray(body.items) ? body.items : []).slice(0, 60)
+        .filter(it => it && Number.isInteger(it.i) && it.i >= 0 && it.i < max))
         .map(it => ({ i: it.i, x: Math.round(num(it.x, 0, 100) * 10) / 10, y: Math.round(num(it.y, 0, 100) * 10) / 10, r: Math.round(num(it.r, -180, 180)) }));
       if (LUNCHBOX_COLORS.includes(body.color)) L.lunchboxColor = body.color;
       writeJson(LEARN_FILE, L);
@@ -639,6 +661,13 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, await warmVoices());
       }
       if (p === '/api/admin/orders' && req.method === 'GET') return send(res, 200, getOrders().slice().reverse());
+      // Clear the order for the next school day so she can pick again (the kiosk unlocks on its next refresh).
+      if (p === '/api/admin/order' && req.method === 'DELETE') {
+        const day = nextSchoolDay(getMenu()).date, orders = getOrders();
+        const left = orders.filter(o => o.forDate !== day);
+        writeJson(ORDERS_FILE, left);
+        return send(res, 200, { ok: true, forDate: day, cleared: orders.length - left.length });
+      }
       if (p === '/api/admin/upload' && req.method === 'POST') {
         const { dataUrl } = await readBody(req);
         const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(dataUrl || '');

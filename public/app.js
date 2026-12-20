@@ -884,12 +884,56 @@
       `<div class="deco-stk" style="left:${x}%;top:${y}%;--r:${r}deg;--d:${(k * 0.7) % 3}s">${stickerSVG(picks[k % picks.length])}</div>`).join('')}</div>`;
   }
 
+  // "My words" and "My lunchbox" buttons on the home screens.
+  function pillsHTML(lr) {
+    if (!lr.words.length || lr.challenges === 'off') return '';
+    const starCount = lr.words.reduce((n, w) => n + ((lr.stars || {})[w] || 0), 0);
+    return `<div class="pills"><button class="pill" id="mywords">${ICON.star}<span>My words</span><b>${starCount}</b></button>
+      <button class="pill" id="mylunchbox"><span class="pill-box">${lunchboxHTML(lr.lunchbox || [], 'tiny', lr.lunchboxColor)}</span><span>My lunchbox</span><b>${lr.stickers || 1}</b></button></div>`;
+  }
+  function wireHome() {
+    const mw = document.getElementById('mywords');
+    if (mw) mw.onclick = () => { sfx.tap(); go('words'); };
+    const mlb = document.getElementById('mylunchbox');
+    if (mlb) mlb.onclick = () => { sfx.tap(); go('lunchbox'); };
+    ttEl().onclick = () => { ttDo('jump'); ttSay(rand(L().giggle), { speak: true }); };
+    // Parent door: press and hold the sign for 2 seconds to open the menu editor (not in the public demo).
+    const sign = document.getElementById('sign');
+    let hold;
+    if (!window.LUNCH_DEMO) sign.addEventListener('pointerdown', () => { hold = setTimeout(() => location.href = '/admin', 2000); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => sign.addEventListener(ev, () => clearTimeout(hold)));
+  }
+
+  // Lunch is already ordered, so a round is just three games for stars: a reading game, then
+  // a number game (or matching), then a sentence or matching game, using foods from her menu.
+  function playRound() {
+    const before = { gained: ch.gained, stickers: ch.stickers }, first = !ch.done.has('start');
+    ch.done.add('start');
+    const sections = [first ? 'start' : 'school', mathOn() ? 'fruit' : 'main', mathOn() ? 'main' : 'snack'];
+    const lists = [['lunch', 'mains'], ['fruit', 'fruits'], ['treat', 'treats'], ['snack', 'snacks']].filter(([, k]) => (menu[k] || []).length >= 2);
+    const step = k => {
+      if (k >= sections.length) return SCREENS.played(before);
+      const section = sections[k], [cat, key] = lists.length ? rand(lists) : [null, null];
+      const items = key ? menu[key] : [];
+      const ctx = { section, items, picked: items.length ? rand(items) : null, cat };
+      const plan = planFor(section);
+      const type = plan.find(t => t !== ch.last && CH_OK[t](ctx)) || plan.find(t => CH_OK[t](ctx));
+      if (!type) return step(k + 1);
+      ch.last = type;
+      if (MATH_GAMES.includes(type)) (ch.mathPlayed = ch.mathPlayed || new Set()).add(type);
+      current = 'welcome';   // the back arrow in a game goes home
+      CH[type](ctx, () => step(k + 1));
+    };
+    step(0);
+  }
+
   // ---------- screens ----------
   const SCREENS = {
     welcome() {
       editing = false; savedSnack = null; pick = {}; stack = ['welcome']; current = 'welcome';
       ch = { done: new Set(), used: new Set(), last: null, gained: 0, stickers: 0 };
-      const lr = learn(), starCount = lr.words.reduce((n, w) => n + ((lr.stars || {})[w] || 0), 0);
+      if (menu.ordered) return SCREENS.allSet();
+      const lr = learn();
       const when = menu.forLabel;
       const parade = ['tacos', 'apple', 'goldfish', 'pbj', 'strawberries'].map(k => `<span>${ART[k]}</span>`).join('');
       frame({
@@ -899,9 +943,7 @@
             <div class="sign" id="sign"><span class="book-title">${esc(menu.kidName)}’s Sticker Book</span><h2>Hi ${esc(menu.kidName)}!</h2><p>Let's pick your lunch for ${esc(when)}!</p></div>
             ${ttHTML('tt-hero wave', esc(unlocked ? line('helloBubble') : (menu.wiseguy ? 'Ay, tap me!' : 'Tap me!')))}
             <div class="parade">${parade}</div>
-            <div class="go"><button class="big pulse" id="start">Let's go!</button>
-              ${lr.words.length && lr.challenges !== 'off' ? `<div class="pills"><button class="pill" id="mywords">${ICON.star}<span>My words</span><b>${starCount}</b></button>
-                <button class="pill" id="mylunchbox"><span class="pill-box">${lunchboxHTML(lr.lunchbox || [], 'tiny', lr.lunchboxColor)}</span><span>My lunchbox</span><b>${lr.stickers || 1}</b></button></div>` : ''}</div>
+            <div class="go"><button class="big pulse" id="start">Let's go!</button>${pillsHTML(lr)}</div>
           </div>`,
       });
       let starting = false;
@@ -911,22 +953,68 @@
         // The iPad may have sat on this screen since yesterday: check the day before starting.
         const fresh = await loadMenu().catch(() => null);
         if (fresh) {
-          const changed = fresh.forDate !== menu.forDate;
+          const changed = fresh.forDate !== menu.forDate || !!fresh.ordered;   // or lunch got ordered meanwhile
           menu = fresh;
           if (changed) return SCREENS.welcome();
         }
         challengeThen('start', { section: 'start' }, () => menu.schoolLunch ? go('school') : flow.afterSchool());
       };
-      const mw = document.getElementById('mywords');
-      if (mw) mw.onclick = () => { sfx.tap(); go('words'); };
-      const mlb = document.getElementById('mylunchbox');
-      if (mlb) mlb.onclick = () => { sfx.tap(); go('lunchbox'); };
-      ttEl().onclick = () => { ttDo('jump'); ttSay(rand(L().giggle), { speak: true }); };
-      // Parent door: press and hold the sign for 2 seconds to open the menu editor (not in the public demo).
-      const sign = document.getElementById('sign');
-      let hold;
-      if (!window.LUNCH_DEMO) sign.addEventListener('pointerdown', () => { hold = setTimeout(() => location.href = '/admin', 2000); });
-      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => sign.addEventListener(ev, () => clearTimeout(hold)));
+      wireHome();
+    },
+
+    // Lunch for this day is already sent (one order a day). Show what she picked, and she can still
+    // play the reading and number games for stars. It unlocks when the next school day's menu comes up.
+    allSet() {
+      const lr = learn(), canPlay = lr.words.length && lr.challenges !== 'off';
+      frame({
+        title: '', back: false, corner: false, hear: false,
+        speak: [line('allSet'), canPlay ? line('playQ') : line('doneBye')],
+        body: `${stickerDeco()}<div class="welcome all-set">
+            <div class="sign" id="sign"><span class="book-title">${esc(menu.kidName)}’s Sticker Book</span><h2>All set, ${esc(menu.kidName)}!</h2><p>Your lunch for ${esc(menu.forLabel)} is packed.</p></div>
+            ${ttHTML('tt-hero wave', esc(line('allSetBubble')))}
+            <div class="parade packed">${menu.ordered.items.map(it => `<span>${artFor(it)}</span>`).join('')}</div>
+            <div class="go">${canPlay ? `<button class="big pulse" id="play">${ICON.star} Play for stars</button>` : ''}${pillsHTML(lr)}</div>
+          </div>`,
+      });
+      const play = document.getElementById('play');
+      if (play) play.onclick = async () => {
+        if (play.disabled) return; play.disabled = true;
+        sfx.yes();
+        // A parent may have cleared the order, or the day rolled over: check before playing.
+        const fresh = await loadMenu().catch(() => null);
+        if (fresh) {
+          const changed = fresh.forDate !== menu.forDate || !fresh.ordered;
+          menu = fresh;
+          if (changed) return SCREENS.welcome();
+        }
+        playRound();
+      };
+      wireHome();
+    },
+
+    // After a round of games: cheer, then play again or go home.
+    played(before) {
+      stack = []; current = 'played';
+      const stars = ch.gained - before.gained, stickers = ch.stickers - before.stickers;
+      frame({
+        title: '', back: false, corner: false, hear: false,
+        speak: [line('playDone'), line('playMore')],
+        body: `${stickerDeco()}<div class="done played">
+          <div class="done-text">
+            <div class="stamp">GREAT PLAYING</div>
+            <h2>Great playing, ${esc(menu.kidName)}!</h2>
+            ${stickers ? `<div class="got-stars${ch.sparkly ? ' sparkly-chip' : ''}">${ICON.star}<span>${ch.sparkly ? 'New SPARKLY sticker for your lunchbox!' : 'New sticker for your lunchbox!'}</span></div>` : ''}
+            ${stars ? `<div class="got-stars">${ICON.star}<span>+${stars} new ${stars === 1 ? 'star' : 'stars'}!</span></div>` : ''}
+          </div>
+          <div class="done-go"><button class="big pulse" id="more">${ICON.star} Play again</button><button class="link" id="home">All done</button></div>
+          <div class="buddies"><img class="maddie" src="maddie.svg" width="260" height="330" alt="Maddie waving and dancing" draggable="false">
+          ${ttHTML('dance', esc(line('doneBubble')))}<span class="friend-heart">${ICON.heart}</span></div>
+        </div>`,
+      });
+      sfx.win(); if (stars || stickers) confetti();
+      document.getElementById('more').onclick = () => { sfx.tap(); playRound(); };
+      document.getElementById('home').onclick = () => { sfx.tap(); start(); };
+      later(start, 60000);
     },
 
     school(dir) {
@@ -1048,7 +1136,7 @@
             }),
           });
           if (screen !== screenGen) return;
-          if (r.status === 409) return start();   // the iPad was showing an old day's menu
+          if (r.status === 409 || r.status === 423) return start();   // an old day's menu, or lunch was already ordered
           if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
           await new Promise(resolve => setTimeout(resolve, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 350));
           if (screen !== screenGen) return;
@@ -1104,7 +1192,7 @@
               <div class="lb-colors">${Object.keys(LUNCHBOX_COLORS).map(c => `<button class="swatch${c === color ? ' on' : ''}" data-c="${c}" style="--c:${LUNCHBOX_COLORS[c][0]}" aria-label="${c}"></button>`).join('')}</div>
               <p class="lb-hint">${have >= STICKERS.length ? 'You have every sticker!' : `Get 3 stars on a word${mathOn() ? ' or a number game' : ''} for a new sticker!${toNext < 99 ? ` <b>${toNext} more ${toNext === 1 ? 'star' : 'stars'}</b> to go.` : ''}`}</p>
               <div class="lb-tray">${STICKERS.map((s, i) => i < have
-                ? `<button class="tray-stk" data-i="${i}" aria-label="sticker">${stickerSVG(i)}</button>`
+                ? `<button class="tray-stk${items.some(it => it.i === i) ? ' used' : ''}" data-i="${i}" aria-label="sticker">${stickerSVG(i)}</button>`
                 : `<div class="tray-stk locked${isSparkly(i) ? ' secret' : ''}" aria-hidden="true">${stickerSVG(i)}${isSparkly(i) ? twinkleSVG : ''}</div>`).join('')}</div>
             </div>
           </div>`,
@@ -1120,6 +1208,8 @@
         box.querySelectorAll('.lb-stk').forEach(n => n.remove());
         box.insertAdjacentHTML('beforeend', items.map((it, k) => `<div class="lb-stk" data-k="${k}" style="left:${it.x}%;top:${it.y}%;--r:${it.r}deg">${stickerSVG(it.i)}</div>`).join(''));
         box.querySelectorAll('.lb-stk').forEach(wire);
+        // Stickers already on the lunchbox look used in the tray (one of each).
+        app.querySelectorAll('.tray-stk[data-i]').forEach(t => t.classList.toggle('used', items.some(it => it.i === +t.dataset.i)));
       };
       // Where a finger is, in percent of the lunchbox (null if it's off the lunchbox).
       const spot = (x, y) => {
@@ -1174,13 +1264,23 @@
         t.style.touchAction = 'none';
         t.addEventListener('pointerdown', e => {
           const i = +t.dataset.i;
-          // Dragging from the tray puts a new copy wherever she lets go; a tap drops one in a random spot.
+          // Only one of each sticker. Dragging from the tray puts it wherever she lets go (or moves it there
+          // if it's already on); a tap drops a new one in a random spot, or wiggles the one that's already on.
           const add = at => {
-            if (!at || items.length >= 60) return;
-            items.push({ i, x: at.x, y: at.y, r: Math.round(Math.random() * 30 - 15) });
-            sfx.yes(); ttDo('jump'); draw(); save();
+            if (!at) return;
+            const k = items.findIndex(it => it.i === i);
+            if (k >= 0) { items[k].x = at.x; items[k].y = at.y; sfx.tap(); }
+            else { items.push({ i, x: at.x, y: at.y, r: Math.round(Math.random() * 30 - 15) }); sfx.yes(); ttDo('jump'); }
+            draw(); save();
           };
-          track(e, t, add, () => add({ x: 20 + Math.random() * 60, y: 35 + Math.random() * 50 }));
+          const tap = () => {
+            const k = items.findIndex(it => it.i === i);
+            if (k < 0) return add({ x: 20 + Math.random() * 60, y: 35 + Math.random() * 50 });
+            sfx.tap(); ttSay(line('stickerUsed'), { speak: true });
+            const el = box.querySelector(`.lb-stk[data-k="${k}"]`);
+            if (el) { el.classList.remove('wiggle'); void el.offsetWidth; el.classList.add('wiggle'); }
+          };
+          track(e, t, add, tap);
         });
       });
       draw();

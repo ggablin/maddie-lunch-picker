@@ -6,6 +6,8 @@ A kiosk-style lunch ordering app for the family iPad. Zero dependencies: Node 18
 
 The school lunch screen shows the meal with a big green check (yes) and red X (no). When school offers alternate entrées, the X opens the On the Go menu first. Each pick fills a compartment in Maddie’s own lunchbox. Tap a compartment on the review page to change one choice, including a skipped treat (shown as a candy with a red no-sign). Changing the school meal reopens the meal options and keeps her snack.
 
+**One order per lunch day.** Once she sends an order, the home screen switches to "All set": it shows pictures of what she picked, and the only button is **Play for stars**. That button runs rounds of three games (a reading game, then a number game or matching, then a sentence or matching game) using foods from her menu, then a cheer screen with Play again / All done. Ordering opens again by itself when the next school day comes up (after midnight). The server enforces it too: a second order for the same day gets 423 and the kiosk reloads to "All set". To let her pick again (a mistake or a change of plans), open admin > Order history > **Let her pick again**, then reload the iPad. Stars still follow the usual rule (one star per word or level per day), so extra rounds help her earn stars on words she hasn't done that day; replaying the same word doesn't add more.
+
 TT occasionally sneaks a bite. After a successful order, the box flies off and Maddie and TT celebrate together. Turn on Reduce Motion for still poses. The kiosk uses the drawings in `public/art.js` with sticker shading in `public/book.js` and page styles in `public/book.css`. Custom food photos still take priority.
 
 When she sends it, both parents get: `Maddie's lunch for Friday, Dec 18: Buying school lunch (Tacos). Snack: Funyuns.`
@@ -55,7 +57,7 @@ Maddie gets a short reading game before the menu starts and after each part of i
 
 Wrong taps wiggle; after two misses the answer glows, so she always finishes. Whenever TT talks, the matching words on screen light up one by one (read-along). A trick word earns a star each night she reads it right on the first try, up to 3; her stars are in **My words** on the welcome screen. Progress is saved in `learning.json` on the volume.
 
-**My lunchbox:** she starts with a TT sticker plus a gift of 3 more (change the gift in admin > Reading), and unlocks a new one every time a word reaches 3 stars (28 stickers). Every fifth one (star, heart, gem, crown, rainbow) is a special holographic sticker: rainbow sheen, multicolor glitter, a silvery glitter border, a sweeping glint and twinkling stars. On the My lunchbox screen she drags stickers onto her lunchbox, drags them around, taps to spin, and drags them off to peel them. She can paint it one of six colors (purple to start). Her decorated lunchbox is the "Pack my lunch" picture. Saved in `learning.json`.
+**My lunchbox:** she starts with a TT sticker plus a gift of 3 more (change the gift in admin > Reading), and unlocks a new one every time a word reaches 3 stars (28 stickers). Every fifth one (star, heart, gem, crown, rainbow) is a special holographic sticker: rainbow sheen, multicolor glitter, a silvery glitter border, a sweeping glint and twinkling stars. On the My lunchbox screen she drags stickers onto her lunchbox, drags them around, taps to spin, and drags them off to peel them. Only one of each sticker can be on the lunchbox: stickers already on it look faded in the tray. Dragging a faded one moves the one on the box, and tapping it makes the one on the box wiggle while TT says it's already there. She can paint it one of six colors (purple to start). Her decorated lunchbox is the "Pack my lunch" picture. Saved in `learning.json`.
 
 In admin (**Reading**): turn challenges to every section, start and end only, or off; paste her class's trick-word list; see each word's stars and today's word.
 
@@ -97,5 +99,5 @@ Each game has 3 levels (counting: 1-10 in ten frames, 1-10 scattered, 11-20 in t
 
 ## Later (doors left open)
 - `GET /api/order/next?pin=...` returns the next school day's order as JSON plus a plain-text sentence: ready for an Alexa skill or an iOS Shortcut ("Hey Siri, what's Maddie having for lunch?").
-- History is stored in `/data/orders.json` (one order per school day; a re-order replaces the earlier one).
+- History is stored in `/data/orders.json` (one order per school day; a second order is refused until a parent clears it in admin).
 - `kidName` is a setting, so a second kiosk for Millie is mostly a matter of keying menus by kid.
