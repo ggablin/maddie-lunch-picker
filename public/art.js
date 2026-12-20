@@ -102,23 +102,20 @@
         <circle cx="${x}" cy="${y}" r="36" fill="none" stroke="#fbe38a" stroke-width="4" stroke-dasharray="6 10"/>`).join('')}`),
 
     pretzels: wrap(`${shadow}
-      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-        ${[
-          'M54 117 C84 98 103 28 137 28 C187 28 190 90 151 117 C123 137 77 137 49 117 C10 90 13 28 63 28 C97 28 116 98 146 117',
-          // Lay the near strand over the center crossing.
-          'M63 28 C97 28 116 98 146 117',
-        ].map((d, i) => [
-          ['#67321e', 30, 0, 0], ['#a54c1b', 24, 0, 0],
-          ['#d87924', 19, 0, -2], ['#f5a544', 10, -1, -5],
-        ].map(([color, width, x, y]) =>
-          `<g transform="translate(${x} ${y})" stroke="${color}" stroke-width="${width}">
-            <path d="${d}" stroke-linecap="${i ? 'butt' : 'round'}"/>
-            ${i ? '<path d="M146 117h.1"/>' : ''}
-          </g>`).join('')).join('')}
-        <path d="M30 62 Q31 31 57 23 M117 31 Q137 13 158 31 M89 126 Q111 129 126 123 M88 39 L99 55" stroke="#ffda85" stroke-width="3.5"/>
+      <g stroke="#773513" stroke-width="3.4" stroke-linejoin="round">
+        <path fill="#db7925" fill-rule="evenodd" d="
+          M100 39 C63 -15 5 19 8 65 Q9 89 31 110 Q27 129 51 130 Q72 145 100 145 Q128 145 149 130 Q173 129 169 110 Q191 89 192 65 C195 19 137 -15 100 39Z
+          M81 62 C63 34 37 32 36 62 Q35 79 52 95 Q71 81 81 62Z
+          M119 62 C137 34 163 32 164 62 Q165 79 148 95 Q129 81 119 62Z
+          M100 85 Q89 100 76 110 Q100 122 124 110 Q110 100 100 85Z"/>
+        <path fill="none" stroke-linecap="round" d="M31 110 Q70 81 81 62 M51 130 Q77 111 100 85 M100 39 Q129 82 169 110 M149 130 Q104 97 81 62"/>
       </g>
-      ${[[35,49,21],[53,29,-14],[74,32,30],[96,60,-20],[108,77,24],[127,102,-20],[147,119,13],[169,82,-26],[162,43,35],[140,26,-20],[118,43,16],[78,95,32],[54,116,-12],[32,84,24],[84,130,-18],[115,131,24]].map(([x,y,r]) =>
-        `<rect x="-3.5" y="-3" width="7" height="6" rx="1.8" transform="translate(${x} ${y}) rotate(${r})" fill="#fff" stroke="#96521c" stroke-width=".8"/>`).join('')}`),
+      <g fill="none" stroke-linecap="round">
+        <path d="M18 66 C16 23 56 7 81 32 M119 32 C146 9 182 30 182 63 M75 123 Q100 135 125 123 M45 111 L71 85 M99 57 Q123 91 157 113" stroke="#ffbc4e" stroke-width="9"/>
+        <path d="M23 42Q33 23 54 23 M139 23Q157 20 172 39 M88 127l11 2 M113 73l9 10" stroke="#ffdf88" stroke-width="3.5"/>
+      </g>
+      ${[[25,55],[41,29],[65,30],[88,46],[104,69],[131,98],[154,115],[176,71],[163,36],[138,29],[117,45],[76,88],[48,112],[29,87],[81,130],[115,129]].map(([x,y],i) =>
+        `<rect x="-3.5" y="-3" width="7" height="6" rx="1.8" transform="translate(${x} ${y}) rotate(${i*47})" fill="#fff" stroke="#96521c" stroke-width=".8"/>`).join('')}`),
 
     sunchips: wrap(`${shadow}
       ${[[70, 84, -14], [128, 80, 12], [100, 106, 0]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})">
