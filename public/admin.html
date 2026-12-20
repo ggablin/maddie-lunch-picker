@@ -122,6 +122,21 @@
         <table><thead><tr><th>Word</th><th>Stars</th><th>Right first try</th><th>Last seen</th></tr></thead><tbody id="progress"></tbody></table>
       </section>
       <section>
+        <h2>Math</h2>
+        <div class="settings">
+          <label>Math challenges <select id="math">
+            <option value="on">On (after fruit, treat and snack)</option>
+            <option value="off">Off (reading only)</option>
+          </select></label>
+          <label>Highest number in the number train <select id="mathMax">
+            <option value="20">20</option><option value="50">50</option><option value="99">99</option>
+          </select></label>
+        </div>
+        <p class="hint">Each game has 3 levels. Five right on the first try in a row moves her up a level; two misses in a row move her down.
+          A level earns a star each night she gets it right on the first try, and 3 stars on a level unlock a sticker.</p>
+        <table><thead><tr><th>Game</th><th>Level now</th><th>Stars by level</th><th>Right first try</th><th>Last played</th></tr></thead><tbody id="math-progress"></tbody></table>
+      </section>
+      <section>
         <h2>TT's voice</h2>
         <p class="hint" id="tts-status"></p>
         <div class="settings">

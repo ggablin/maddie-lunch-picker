@@ -40,11 +40,12 @@
     const stars = Object.fromEntries(words.map(w => [w, Math.min(3, (d[w] || []).length)]));
     const open = words.filter(w => stars[w] < 3);
     return { challenges: 'all', words, stars, wordOfDay: (open.length ? open : words)[new Date().getDate() % (open.length || words.length)],
+      math: { on: true, max: 99, levels: { count: 0, next: 0 }, stars: { count: [0, 0, 0], next: [0, 0, 0] } },   // demo: math plays, progress isn't kept
       stickers: 1 + Object.values(stars).filter(n => n >= 3).length, lunchbox: JSON.parse(localStorage.getItem('demoLunchbox') || '[]'), lunchboxColor: localStorage.getItem('demoLunchboxColor') || 'purple' };
   }
   async function learn(req) {
     const { results = [] } = await req.json(), d = days(), before = learning().stars;
-    for (const r of results) if (r.firstTry && !(d[r.word] = d[r.word] || []).includes(today())) d[r.word].push(today());
+    for (const r of results) if (r.word && r.firstTry && !(d[r.word] = d[r.word] || []).includes(today())) d[r.word].push(today());
     localStorage.setItem('demoReading', JSON.stringify(d));
     const stars = learning().stars;
     return { stars, gained: Object.keys(stars).filter(w => stars[w] > before[w]), stickers: learning().stickers };

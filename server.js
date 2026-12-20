@@ -13,7 +13,7 @@ try {
   }
 } catch { /* no .env file */ }
 
-const { fixedPhrases, spoken, TRICK_WORDS, sentencePhrases } = require('./public/lines.js');
+const { fixedPhrases, spoken, TRICK_WORDS, sentencePhrases, mathPhrases } = require('./public/lines.js');
 
 const PORT = Number(process.env.PORT) || 3000;
 // On Railway, mount a volume at /data so menu edits, photos and order history survive deploys.
@@ -179,7 +179,8 @@ function allowedPhrases(menu) {
 }
 // Reading challenges: each trick word on its own, plus the sentences she can build from the menu.
 const trickWords = menu => (Array.isArray(menu.trickWords) && menu.trickWords.length ? menu.trickWords : TRICK_WORDS);
-const readingPhrases = menu => new Set([...trickWords(menu), ...sentencePhrases(menu)]);
+// Math phrases are always allowed; they're only pre-recorded while math challenges are on.
+const readingPhrases = (menu, warm) => new Set([...trickWords(menu), ...sentencePhrases(menu), ...(!warm || mathOn(menu) ? mathPhrases() : [])]);
 
 const ttsKey = (voice, text) => crypto.createHash('sha1').update(`${voice}|${ELEVEN_MODEL}|${text}`).digest('hex');
 const inflight = new Map();
@@ -247,7 +248,7 @@ function warmVoices() {
     }
     // Only the active mode is warmed; the other mode fills in on demand if it is switched on.
     const mode = menu.wiseguy ? 'wiseguy' : 'normal', voice = voiceFor(menu, mode);
-    const jobs = [...new Set([...fixedPhrases(mode, kid), ...menuWords, ...readingPhrases(menu)])].map(t => [voice, spoken(t, mode)]);
+    const jobs = [...new Set([...fixedPhrases(mode, kid), ...menuWords, ...readingPhrases(menu, true)])].map(t => [voice, spoken(t, mode)]);
     let made = 0, failed = 0, lastError = null;
     for (const [voice, text] of jobs) {
       const existed = fs.existsSync(path.join(TTS_DIR, ttsKey(voice, text) + '.mp3'));
@@ -393,12 +394,30 @@ const LUNCHBOX_COLORS = ['purple', 'pink', 'blue', 'green', 'orange', 'yellow'];
 // right away; the next one she earns by reading is the 5th, the first sparkly sticker.
 const STARTER_GIFT = 3;
 const giftStickers = L => (Number.isInteger(L.bonusStickers) ? L.bonusStickers : STARTER_GIFT);
-const stickersUnlocked = (L, words) => 1 + giftStickers(L) + Object.values(starsMap(L, words)).filter(n => n >= 3).length;
+const stickersUnlocked = (L, words) => 1 + giftStickers(L) + Object.values(starsMap(L, words)).filter(n => n >= 3).length + mathStickers(L);
+
+// ---------- math progress ----------
+// L.math = { count: { level, streak, miss, seen, firstTry, last, days: { 0: [YYYY-MM-DD...], 1: [...], 2: [...] } }, next: {...} }
+// Each game has 3 levels. Five right on the first try in a row moves her up; two misses in a row move her down.
+// Every level earns a star per night she gets it right on the first try; 3 stars on a level = a sticker.
+//   count: 0 = 1-10 in rows, 1 = 1-10 scattered, 2 = 11-20 in ten frames
+//   next:  0 = numbers to 20, 1 = to 50, 2 = to 99 (admin can cap it with "Highest number")
+const MATH_SKILLS = ['count', 'next'];
+const MATH_MAXES = [20, 50, 99];
+const mathOn = menu => menu.math !== 'off';
+const mathCap = (menu, skill) => skill === 'next' ? Math.max(0, MATH_MAXES.indexOf(MATH_MAXES.includes(menu.mathMax) ? menu.mathMax : 99)) : 2;
+const mathSkill = (L, skill) => { L.math = L.math || {}; const m = L.math[skill] = L.math[skill] || {}; m.level = m.level || 0; m.days = m.days || {}; return m; };
+const mathStars = L => Object.fromEntries(MATH_SKILLS.map(k => [k, [0, 1, 2].map(lv => Math.min(3, (((L.math || {})[k] || {}).days || {})[lv]?.length || 0))]));
+const mathStickers = L => Object.values(mathStars(L)).flat().filter(n => n >= 3).length;
+const mathPublic = (L, menu) => ({
+  on: mathOn(menu), max: MATH_MAXES[mathCap(menu, 'next')], stars: mathStars(L),
+  levels: Object.fromEntries(MATH_SKILLS.map(k => [k, Math.min(mathCap(menu, k), ((L.math || {})[k] || {}).level || 0)])),
+});
 function learningPublic(menu) {
   const words = trickWords(menu), L = getLearning();
   return {
     challenges: ['all', 'ends', 'off'].includes(menu.challenges) ? menu.challenges : 'all', words, stars: starsMap(L, words), wordOfDay: wordOfDay(L, words),
-    stickers: stickersUnlocked(L, words), lunchbox: Array.isArray(L.lunchbox) ? L.lunchbox : [], lunchboxColor: L.lunchboxColor || 'purple',
+    math: mathPublic(L, menu), stickers: stickersUnlocked(L, words), lunchbox: Array.isArray(L.lunchbox) ? L.lunchbox : [], lunchboxColor: L.lunchboxColor || 'purple',
   };
 }
 
@@ -482,6 +501,8 @@ function validMenu(m) {
   if (m.trickWords !== undefined && (!Array.isArray(m.trickWords) || m.trickWords.length > 200
     || m.trickWords.some(w => typeof w !== 'string' || !/^[A-Za-z'-]{1,20}$/.test(w)))) return 'Trick words must be single words (letters only)';
   if (m.challenges !== undefined && !['all', 'ends', 'off'].includes(m.challenges)) return 'Bad reading challenge setting';
+  if (m.math !== undefined && !['on', 'off'].includes(m.math)) return 'Bad math setting';
+  if (m.mathMax !== undefined && !MATH_MAXES.includes(m.mathMax)) return 'Highest number must be 20, 50 or 99';
   return null;
 }
 
@@ -562,17 +583,33 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/learn' && req.method === 'POST') {
       const body = await readBody(req, 16 * 1024);
-      const words = trickWords(getMenu()), L = getLearning(), day = todayISO();
-      const before = starsMap(L, words);
+      const menu = getMenu(), words = trickWords(menu), L = getLearning(), day = todayISO();
+      const before = starsMap(L, words), mBefore = mathStars(L);
       for (const r of Array.isArray(body.results) ? body.results.slice(0, 20) : []) {
+        if (r && MATH_SKILLS.includes(r.skill)) {
+          const m = mathSkill(L, r.skill), cap = mathCap(menu, r.skill), lv = Math.min(m.level, cap);
+          m.seen = (m.seen || 0) + 1; m.last = day;
+          if (r.firstTry === true) {
+            m.firstTry = (m.firstTry || 0) + 1; m.miss = 0; m.streak = (m.streak || 0) + 1;
+            const d = m.days[lv] = m.days[lv] || [];
+            if (!d.includes(day)) d.push(day);
+            if (m.streak >= 5 && lv < cap) { m.level = lv + 1; m.streak = 0; }
+          } else {
+            m.streak = 0; m.miss = (m.miss || 0) + 1;
+            if (m.miss >= 2 && lv > 0) { m.level = lv - 1; m.miss = 0; }
+          }
+          continue;
+        }
         if (!r || !words.includes(r.word)) continue;
         const w = L.words[r.word] = L.words[r.word] || { seen: 0, firstTry: 0, days: [] };
         w.seen++; w.last = day;
         if (r.firstTry === true) { w.firstTry++; if (!w.days.includes(day)) w.days.push(day); }
       }
       writeJson(LEARN_FILE, L);
-      const stars = starsMap(L, words);
-      return send(res, 200, { stars, gained: words.filter(w => stars[w] > before[w]), stickers: stickersUnlocked(L, words) });
+      const stars = starsMap(L, words), math = mathPublic(L, menu);
+      const gained = [...words.filter(w => stars[w] > before[w]),
+        ...MATH_SKILLS.flatMap(k => [0, 1, 2].filter(lv => math.stars[k][lv] > mBefore[k][lv]).map(lv => `math:${k}:${lv}`))];
+      return send(res, 200, { stars, math, gained, stickers: stickersUnlocked(L, words) });
     }
     // Latest order for the next school day. Plain-text summary is ready for an Alexa skill or Shortcut later.
     if (p === '/api/order/next' && req.method === 'GET') {
@@ -585,7 +622,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin/')) {
       if (!ADMIN_PIN) return send(res, 503, { error: 'Set the ADMIN_PIN variable to use admin' });
       if (!isAdmin(req)) return send(res, 401, { error: 'Wrong PIN' });
-      if (p === '/api/admin/menu' && req.method === 'GET') return send(res, 200, { menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date, today: todayISO(), voices: VOICES, tts: !!ELEVEN_KEY(), menuSync, defaultNutrislice: DEFAULT_NUTRISLICE, defaultTrickWords: TRICK_WORDS, photoMaker: !!OPENAI_KEY(), learning: { ...learningPublic(getMenu()), detail: getLearning().words, gift: giftStickers(getLearning()) } });
+      if (p === '/api/admin/menu' && req.method === 'GET') return send(res, 200, { menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date, today: todayISO(), voices: VOICES, tts: !!ELEVEN_KEY(), menuSync, defaultNutrislice: DEFAULT_NUTRISLICE, defaultTrickWords: TRICK_WORDS, photoMaker: !!OPENAI_KEY(), learning: { ...learningPublic(getMenu()), detail: getLearning().words, mathDetail: getLearning().math || {}, gift: giftStickers(getLearning()) } });
       if (p === '/api/admin/menu-sync' && req.method === 'POST') { const r = await syncSchoolMenu(); warmVoices(); return send(res, 200, { ...r, menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date }); }
       if (p === '/api/admin/menu' && req.method === 'PUT') {
         const m = await readBody(req);

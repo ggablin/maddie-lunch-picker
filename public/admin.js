@@ -191,7 +191,7 @@
   };
   function renderReading() {
     $('gift').value = learning && Number.isInteger(learning.gift) ? learning.gift : 3;
-    if (learning && learning.stickers) $('gift-out').textContent = `She has ${learning.stickers} stickers unlocked (TT, gifts, and one per word with 3 stars).`;
+    if (learning && learning.stickers) $('gift-out').textContent = `She has ${learning.stickers} stickers unlocked (TT, gifts, one per word with 3 stars, and one per math level with 3 stars).`;
     $('challenges').value = menu.challenges || 'all';
     $('trickWords').value = trickList().join(' ');
     $('wod').textContent = learning && learning.wordOfDay ? `Today's word: "${learning.wordOfDay}"` : '';
@@ -203,6 +203,21 @@
     }).join('');
   }
   $('challenges').onchange = e => { menu.challenges = e.target.value; setDirty(); };
+  // ---------- math ----------
+  const MATH_GAMES = [['count', 'Counting', ['1-10 in rows', '1-10 mixed up', '11-20']], ['next', 'Number train', ['to 20', 'to 50', 'to 99']]];
+  function renderMath() {
+    $('math').value = menu.math === 'off' ? 'off' : 'on';
+    $('mathMax').value = String(menu.mathMax || 99);
+    const d = (learning && learning.mathDetail) || {}, m = (learning && learning.math) || {};
+    $('math-progress').innerHTML = MATH_GAMES.map(([k, name, lvs]) => {
+      const s = d[k] || {}, lv = (m.levels || {})[k] || 0;
+      const stars = lvs.map((lab, i) => { const n = Math.min(3, ((s.days || {})[i] || []).length); return `${esc(lab)} ${'&#9733;'.repeat(n)}${'&#9734;'.repeat(3 - n)}`; }).join('<br>');
+      return `<tr><td><b>${name}</b></td><td>${esc(lvs[lv])}</td><td class="stars">${stars}</td>
+        <td>${s.seen ? `${s.firstTry || 0} of ${s.seen}` : '<span class="hint">not yet</span>'}</td><td>${esc(s.last || '')}</td></tr>`;
+    }).join('');
+  }
+  $('math').onchange = e => { menu.math = e.target.value; setDirty(); };
+  $('mathMax').onchange = e => { menu.mathMax = Number(e.target.value); setDirty(); };
   $('trickWords').oninput = e => {
     const words = [...new Set(e.target.value.split(/[\s,]+/).map(w => w.trim()).filter(Boolean))];
     menu.trickWords = words; setDirty();
@@ -210,7 +225,7 @@
   $('trick-reset').onclick = () => { delete menu.trickWords; setDirty(); renderReading(); };
 
   function render() {
-    renderSchool(); renderLists(); renderReading();
+    renderSchool(); renderLists(); renderReading(); renderMath();
     $('kidName').value = menu.kidName || 'Maddie';
     $('readAloud').checked = menu.readAloud !== false;
     $('sounds').checked = menu.sounds !== false;

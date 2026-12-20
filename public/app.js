@@ -353,10 +353,21 @@
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const small = () => innerWidth < 600;
   const learn = () => menu.learning || { challenges: 'off', words: [], stars: {} };
+  const mathOn = () => !!(learn().math && learn().math.on);
   let ch = { done: new Set(), used: new Set(), last: null, gained: 0, stickers: 0 };
   // Which games fit each section, in order of preference. The same game won't run twice in a row.
   const CH_PLAN = { start: ['word'], school: ['word'], main: ['match', 'find'], fruit: ['find', 'match'], treat: ['word', 'match'], snack: ['sentence', 'word'] };
+  // With math on: reading at the start and after lunch, math after fruit, treat and snack. Lunch then picks
+  // between the matching game and the sentence game so the sentence game still comes up.
+  const MATH_PLAN = { fruit: ['count', 'next'], treat: ['next', 'count'], snack: ['count', 'next'] };
+  const planFor = section => {
+    if (!mathOn()) return CH_PLAN[section] || ['word'];
+    if (section === 'main') return Math.random() < 0.5 ? ['sentence', 'match', 'find'] : ['match', 'sentence', 'find'];
+    return (MATH_PLAN[section] || []).concat(CH_PLAN[section] || ['word']);   // reading is the fallback
+  };
   const CH_OK = {
+    count: c => !!(c.picked || (c.items || []).length),
+    next: () => true,
     word: () => learn().words.length >= 3,
     match: c => (c.items || []).length >= 2,
     find: c => (c.items || []).length >= 2,
@@ -367,7 +378,7 @@
   function challengeThen(section, ctx, next) {
     const mode = learn().challenges;
     if (mode === 'off' || (mode === 'ends' && section !== 'start' && section !== 'snack') || ch.done.has(section)) return next();
-    const plan = CH_PLAN[section] || ['word'];
+    const plan = planFor(section);
     const type = plan.find(t => t !== ch.last && CH_OK[t](ctx)) || plan.find(t => CH_OK[t](ctx));
     if (!type) return next();
     ch.done.add(section); ch.last = type;
@@ -375,8 +386,8 @@
   }
   // Back from a challenge returns to the menu screen she just finished (it won't ask again).
   const backToPick = () => { sfx.back(); stopSpeech(); SCREENS[current]('back'); };
-  function chFrame(title, speak, body) {
-    frame({ title, speak, onBack: backToPick, nudge: 'repeat', body: `<div class="challenge"><div class="ch-badge">${ICON.star}<span>Reading challenge</span></div>${body}</div>` });
+  function chFrame(title, speak, body, kind = 'Reading') {
+    frame({ title, speak, onBack: backToPick, nudge: 'repeat', body: `<div class="challenge${kind === 'Math' ? ' math' : ''}"><div class="ch-badge">${ICON.star}<span>${kind} challenge</span></div>${body}</div>` });
   }
   // Her trick-word list spells "I" with a capital; everything else is lowercase.
   const trickOf = v => learn().words.find(w => w.toLowerCase() === String(v).toLowerCase());
@@ -405,6 +416,7 @@
         if (r.ok) {
           const j = await r.json(); gained = j.gained || [];
           if (j.stars) menu.learning.stars = j.stars;
+          if (j.math) menu.learning.math = j.math;
           if (j.stickers > (menu.learning.stickers || 1)) {
             ch.stickers += j.stickers - (menu.learning.stickers || 1); newSticker = isSparkly(j.stickers - 1) ? 'sparkly' : true;
             if (newSticker === 'sparkly') ch.sparkly = true;
@@ -419,7 +431,7 @@
     afterSpeech(() => {
       sfx.win(); starBurst(); ttDo('jump');
       // Third star on a word unlocks a sticker for her lunchbox.
-      const s = line(newSticker === 'sparkly' ? 'stickerSparkly' : newSticker ? 'stickerNew' : 'newStar'); say(s); ttSay(s);
+      const s = line(newSticker === 'sparkly' ? 'stickerSparkly' : newSticker ? 'stickerNew' : gained.every(g => g.startsWith('math:')) ? 'mathStar' : 'newStar'); say(s); ttSay(s);
       if (newSticker === 'sparkly') { confetti(); sfx.win(); }
       afterSpeech(next, 1500);
     }, 400);
@@ -622,6 +634,113 @@
       });
     },
   };
+
+  // ---------- math challenges ----------
+  //   count - count pictures of her food (tap each one and TT counts along), then drag the number.
+  //   next  - a number train with an empty car: "What comes after 46?" Drag the right number in.
+  // Levels come from the server (see server.js "math progress"); the server moves her up and down.
+  const mathLevel = k => ((learn().math || {}).levels || {})[k] || 0;
+  let lastNum = { count: 0, next: 0 };
+  // Number tiles she drags into one answer box (or taps). Wrong ones wiggle and TT says the number she tried;
+  // after two misses the right tile glows.
+  function numAnswer({ answer, opts, slot, skill, next, onRight }) {
+    const wrap = app.querySelector('.num-tiles');
+    wrap.innerHTML = opts.map((n, i) => `<button class="tile num" style="--i:${i}" data-v="${n}">${n}</button>`).join('');
+    const tiles = [...wrap.querySelectorAll('.tile')];
+    let misses = 0, over = false;
+    function place(el) {
+      if (over) return false;
+      if (+el.dataset.v === answer) {
+        over = true;
+        el.classList.add('used'); slot.textContent = answer; slot.classList.add('filled'); slot.classList.remove('hint');
+        tiles.forEach(t => t !== el && t.classList.add('dim'));
+        sfx.yes(); ttDo('jump');
+        const yay = line('mathRight');
+        say([String(answer), yay]); later(() => ttSay(yay), 400);
+        if (onRight) onRight();
+        finish([{ skill, firstTry: misses === 0 }], next);
+        return true;
+      }
+      misses++; sfx.no(); ttDo('tilt');
+      el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+      const again = line('tryAgain');
+      say([el.dataset.v, again]); ttSay(again);
+      if (misses >= 2) { const good = tiles.find(t => +t.dataset.v === answer); good.classList.add('hint'); slot.classList.add('hint'); }
+      return false;
+    }
+    tiles.forEach(el => {
+      makeDraggable(el, { targets: () => (over ? [] : [slot]), onDrop: () => place(el), slop: 60 });
+      el.onclick = () => { if (!el._dragged) place(el); };
+    });
+  }
+  const numOpts = (answer, wrong) => shuffle([answer, ...wrong.slice(0, 2)]);
+
+  Object.assign(CH, {
+    count(ctx, next) {
+      const lv = mathLevel('count');
+      const food = ctx.picked && !ctx.picked.none ? ctx.picked : rand(ctx.items);
+      let n;
+      do { n = (lv === 2 ? 11 : 1) + Math.floor(Math.random() * 10); } while (n === lastNum.count);
+      lastNum.count = n;
+      // Easy levels line them up in ten frames (rows of 5), like her class does; level 1 scatters them.
+      const scatter = lv === 1;
+      let body;
+      if (scatter) {
+        const cells = shuffle(Array.from({ length: 20 }, (_, i) => i)).slice(0, n);   // a 5x4 grid, jiggled
+        body = `<div class="cnt-field scatter">${cells.map((c, i) => `<button class="cnt" style="--x:${(c % 5) * 20 + 3 + Math.random() * 6}%;--y:${Math.floor(c / 5) * 25 + 2 + Math.random() * 6}%;--r:${Math.round((Math.random() - .5) * 30)}deg" data-i="${i}" aria-label="count"><span class="art">${artFor(food)}</span><b></b></button>`).join('')}</div>`;
+      } else {
+        const frames = Math.ceil(n / 10);
+        body = `<div class="cnt-field${frames > 1 ? ' two' : ''}">${Array.from({ length: frames }, (_, f) => `<div class="ten">${Array.from({ length: 10 }, (_, k) => {
+          const i = f * 10 + k;
+          return i < n ? `<button class="cnt" data-i="${i}" aria-label="count"><span class="art">${artFor(food)}</span><b></b></button>` : '<span class="cnt empty"></span>';
+        }).join('')}</div>`).join('')}</div>`;
+      }
+      chFrame('Count them!', line('countQ'), `${body}
+        <div class="num-row"><span class="num-eq"><span class="mini art">${artFor(food)}</span><span class="eq">=</span><span class="num-slot"></span></span><div class="tiles num-tiles"></div></div>`, 'Math');
+      const near = [n - 2, n - 1, n + 1, n + 2].filter(x => x >= 1 && x <= 20);
+      const wrong = shuffle(near.filter(x => Math.abs(x - n) === 1)).concat(shuffle(near.filter(x => Math.abs(x - n) === 2)));
+      prefetch([...Array.from({ length: n }, (_, i) => String(i + 1)), line('countFind'), line('mathRight'), line('tryAgain')]);
+      // Tap each picture once: it gets a check and its number, and TT counts out loud.
+      let counted = 0;
+      app.querySelectorAll('.cnt[data-i]').forEach(el => el.onclick = () => {
+        if (el.classList.contains('on')) return;
+        counted++; el.classList.add('on'); el.querySelector('b').textContent = counted; sfx.tap();
+        if (counted === n) { say([String(counted), line('countFind')]); }
+        else say(String(counted));
+      });
+      numAnswer({ answer: n, opts: numOpts(n, wrong), slot: app.querySelector('.num-slot'), skill: 'count', next });
+    },
+
+    next(ctx, next) {
+      const lv = mathLevel('next'), max = [20, 50, 99][lv];
+      const dir = Math.random() < 0.5 ? 'after' : 'before';
+      let n;
+      do { n = dir === 'after' ? 1 + Math.floor(Math.random() * (max - 1)) : 2 + Math.floor(Math.random() * (max - 1)); } while (n === lastNum.next);
+      lastNum.next = n;
+      const answer = dir === 'after' ? n + 1 : n - 1;
+      const q = TTLINES.nextQ(dir, n);
+      // Wrong answers she's likely to pick: the other direction, the digits swapped (47 vs 74), ten off, two off.
+      const swap = answer >= 10 && answer % 10 !== Math.floor(answer / 10) && answer % 10 ? +String(answer).split('').reverse().join('') : null;
+      const ok = x => x !== null && x !== answer && x >= 0 && x <= 100;
+      const opp = dir === 'after' ? n - 1 : n + 1;
+      const pool = [...new Set([swap, ...shuffle([answer + 10, answer - 10]), answer + 2, answer - 2].filter(ok).filter(x => x !== opp))];
+      const wrong = [opp, ...(lv === 0 ? pool.filter(x => x !== swap) : pool)].filter(ok);
+      const cars = dir === 'after' ? [n - 1, n, null] : [null, n, n + 1];
+      chFrame(dir === 'after' ? 'What comes after?' : 'What comes before?', q, `<p class="num-q">${esc(q)}</p>
+        <div class="train">${cars.map(c => `<div class="car">${c === null ? '<span class="num-slot"></span>' : `<span class="car-n">${c}</span>`}<i></i><i></i></div>`).join('')}<div class="engine"><i></i><i></i></div></div>
+        <div class="num-row"><div class="tiles num-tiles"></div></div>`, 'Math');
+      prefetch([q, String(answer), line('mathRight'), line('tryAgain')]);
+      numAnswer({ answer, opts: numOpts(answer, wrong), slot: app.querySelector('.num-slot'), skill: 'next', next });
+    },
+  });
+
+  const NUM_GAMES = [['count', 'Counting', ['1-10', 'Mixed up', '11-20']], ['next', 'Number train', ['To 20', 'To 50', 'To 99']]];
+  function numBook() {
+    const m = learn().math;
+    if (!m || !m.on) return '';
+    return `<div class="numbook">${NUM_GAMES.map(([k, name, lvs]) => `<div class="nb"><span class="nb-name">${name}</span><div class="nb-levels">${lvs.map((lab, lv) =>
+      k === 'next' && lv > [20, 50, 99].indexOf(m.max) ? '' : `<div class="nb-lv${(m.levels || {})[k] === lv ? ' now' : ''}"><span class="wb-stars">${[0, 1, 2].map(i => `<span class="${i < ((m.stars || {})[k] || [])[lv] ? 'on' : ''}">${ICON.star}</span>`).join('')}</span>${lab}</div>`).join('')}</div></div>`).join('')}</div>`;
+  }
 
   // ---------- her stickers around the welcome and done screens ----------
   // The stickers she put on her lunchbox (or, if it's empty, the ones she's unlocked), scattered around the
@@ -843,7 +962,7 @@
             <div class="lb-stage">${lunchboxHTML(items, 'lb-big', color)}</div>
             <div class="lb-side">
               <div class="lb-colors">${Object.keys(LUNCHBOX_COLORS).map(c => `<button class="swatch${c === color ? ' on' : ''}" data-c="${c}" style="--c:${LUNCHBOX_COLORS[c][0]}" aria-label="${c}"></button>`).join('')}</div>
-              <p class="lb-hint">${have >= STICKERS.length ? 'You have every sticker!' : `Get 3 stars on a word for a new sticker!${toNext < 99 ? ` <b>${toNext} more ${toNext === 1 ? 'star' : 'stars'}</b> to go.` : ''}`}</p>
+              <p class="lb-hint">${have >= STICKERS.length ? 'You have every sticker!' : `Get 3 stars on a word${mathOn() ? ' or a number game' : ''} for a new sticker!${toNext < 99 ? ` <b>${toNext} more ${toNext === 1 ? 'star' : 'stars'}</b> to go.` : ''}`}</p>
               <div class="lb-tray">${STICKERS.map((s, i) => i < have
                 ? `<button class="tray-stk" data-i="${i}" aria-label="sticker">${stickerSVG(i)}</button>`
                 : `<div class="tray-stk locked${isSparkly(i) ? ' secret' : ''}" aria-hidden="true">${stickerSVG(i)}${isSparkly(i) ? twinkleSVG : ''}</div>`).join('')}</div>
@@ -928,12 +1047,13 @@
     },
 
     // Her word book: every trick word with up to 3 stars. Tap a word to hear TT say it.
+    // With math on, the number games show their stars too: 3 levels each, 3 stars per level.
     words(dir) {
       const lr = learn(), st = lr.stars || {};
       frame({
         title: 'My words', speak: line('myWords'), dir, nudge: false,
         body: `<div class="wordbook">${lr.words.map((w, i) => `<button class="wb${(st[w] || 0) >= 3 ? ' gold' : ''}" style="--i:${i}" data-w="${esc(w)}">
-            ${readable(w, 'span', 'wb-word')}<span class="wb-stars">${[0, 1, 2].map(k => `<span class="${k < (st[w] || 0) ? 'on' : ''}">${ICON.star}</span>`).join('')}</span></button>`).join('')}</div>`,
+            ${readable(w, 'span', 'wb-word')}<span class="wb-stars">${[0, 1, 2].map(k => `<span class="${k < (st[w] || 0) ? 'on' : ''}">${ICON.star}</span>`).join('')}</span></button>`).join('')}</div>${numBook()}`,
       });
       prefetch(lr.words);
       app.querySelectorAll('.wb').forEach(el => el.onclick = () => {
