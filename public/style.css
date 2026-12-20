@@ -775,3 +775,9 @@ body {
   .op { font-size: 36px; } .num-card { font-size: 48px; }
   .add-row { gap: 8px; }
 }
+
+/* ---------- one order a day / one of each sticker ---------- */
+.tray-stk.used { background: #efe6da; }
+.tray-stk.used svg { opacity: .35; filter: grayscale(.6); }
+.lb-stk.wiggle svg { animation: shake .6s ease; }
+.played .done-go { display: flex; flex-direction: column; align-items: center; gap: 10px; }

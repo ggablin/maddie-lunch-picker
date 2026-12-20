@@ -265,8 +265,22 @@
     $('test').disabled = false;
   };
 
+  // One order per lunch day. This clears the next school day's order so the kiosk lets her pick again.
+  $('unlock').onclick = async () => {
+    if (!confirm('Clear the order for the next school day so she can pick again?')) return;
+    $('unlock').disabled = true;
+    try { await api('/api/admin/order', { method: 'DELETE' }); toast('Cleared. Reload the iPad, or it updates within 30 minutes.'); loadOrders(); }
+    catch (e) { toast(e.message); }
+    $('unlock').disabled = false;
+  };
+
   async function loadOrders() {
     const orders = await api('/api/admin/orders');
+    const next = orders.find(o => o.forDate === nextDay);
+    $('unlock').hidden = !next;
+    $('order-lock').textContent = next
+      ? `She already ordered for ${new Date(nextDay + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}, so ordering is locked until the next school day.`
+      : 'She can order once per lunch day. After that the kiosk shows her order and only the games.';
     $('orders').innerHTML = orders.length ? orders.slice(0, 40).map(o => `<tr>
       <td>${new Date(o.forDate + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })}</td>
       <td>${o.buying ? `School: ${esc(o.schoolLunch)}` : esc([o.main, o.fruit, o.treat].filter(Boolean).join(', '))}</td>
