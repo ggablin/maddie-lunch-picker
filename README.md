@@ -56,6 +56,17 @@ Wrong taps wiggle; after two misses the answer glows, so she always finishes. Wh
 
 In admin (**Reading**): turn challenges to every section, start and end only, or off; paste her class's trick-word list; see each word's stars and today's word.
 
+## Math challenges
+
+With math on (admin > Math, on by default), the reading game comes at the start and after lunch, and a math game comes after fruit, treat and snack:
+
+- **Count them:** pictures of the food she just picked. She taps each one; it gets a check and its number while TT counts out loud. Then she drags the number into the box.
+- **Number train:** "What comes after 46?" A train with one empty car; she drags the right number in. Wrong choices are the ones kids mix up: the other direction, the digits swapped (64), ten off, two off.
+
+Each game has 3 levels (counting: 1-10 in ten frames, 1-10 scattered, 11-20 in two ten frames; number train: to 20, to 50, to 99). Five right on the first try in a row moves her up, two misses in a row move her down. The admin "Highest number" setting caps the number train. A level earns a star per night she gets it right on the first try; 3 stars on a level unlock a lunchbox sticker. Her number stars show at the bottom of My words. Numbers 0-100 and every "What comes after/before N?" question are recorded whole (about 300 clips, made by the voice warm-up). Progress is saved in `learning.json` under `math`.
+
+Planned next: addition to 10 with food pictures, and "TT eats some" subtraction stories.
+
 ## TT's pronunciation
 `public/lines.js` has a `PRONOUNCE` table per mode. The screen keeps the normal spelling; only the text sent to ElevenLabs is respelled (for example "Fuhgeddaboudit" is sent as "forget about it"). Changing a respelling re-records just the affected lines.
 

@@ -48,6 +48,11 @@
       lunchboxQ: 'Decorate your lunchbox! Drag the stickers onto it.',
       stickerNew: 'Three stars! You unlocked a new sticker for your lunchbox!',
       stickerSparkly: 'Whoa! Three stars! You unlocked a special sparkly sticker! Look at it twinkle!',
+      // Math challenges
+      countQ: ["Let's count! Tap each one.", 'How many do you see? Tap each one to count!'],
+      countFind: 'So how many are there? Drag the number!',
+      mathRight: ['You got it!', 'Great counting!', 'Number whiz!', 'Smart cookie!', 'Roar-some!'],
+      mathStar: ['You earned a number star!', 'A new star for your numbers!'],
     },
     // Most entries are lists: TT picks one at random each time, so he doesn't repeat himself.
     wiseguy: {
@@ -117,6 +122,10 @@
       lunchboxQ: ["Your lunchbox. Make it look good, kid. Drag the stickers on.", 'Every boss needs a nice lunchbox. Drag some stickers on there.'],
       stickerNew: ['Three stars! You got yourself a new sticker. Go decorate that lunchbox.', "Three stars! That's a new sticker for the lunchbox. You earned it."],
       stickerSparkly: ["Madonna mia! A sparkly sticker! That's the good stuff, kid. Only for the family.", 'Three stars! You got a sparkly one. Now that is a sticker with class.'],
+      countQ: ["Let's count the goods. Tap each one.", "How many we got here? Tap 'em and count."],
+      countFind: ['So how many we got? Drag the number.', "Alright, how many? Drag the number over."],
+      mathRight: ['Ayyy, you can count!', "That's the number. Very good.", 'Smart cookie!', "Nobody's foolin' you with numbers.", 'Numbers? You got a head for business.'],
+      mathStar: ['A number star, kid! Nice.', "Another star. You're good with numbers."],
     },
   };
 
@@ -172,7 +181,18 @@
     return out;
   }
 
-  const api = { LINES, WHENS, fill, fixedPhrases, spoken, TRICK_WORDS, SENTENCES, CATS, sentence, sentencePhrases };
+  // Math challenges: TT says plain numbers (counting taps, answers) and full number-train questions,
+  // recorded whole so they don't sound spliced together. Same text in both modes.
+  const nextQ = (dir, n) => `What comes ${dir} ${n}?`;
+  function mathPhrases() {
+    const out = new Set();
+    for (let n = 0; n <= 100; n++) out.add(String(n));
+    for (let n = 1; n <= 98; n++) out.add(nextQ('after', n));
+    for (let n = 2; n <= 99; n++) out.add(nextQ('before', n));
+    return out;
+  }
+
+  const api = { LINES, WHENS, fill, fixedPhrases, spoken, TRICK_WORDS, SENTENCES, CATS, sentence, sentencePhrases, nextQ, mathPhrases };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TTLINES = api;
 })(this);
