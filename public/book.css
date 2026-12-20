@@ -110,9 +110,11 @@ body {
 .match { position:relative; --bridge:clamp(30px,7vw,90px); gap:var(--bridge); grid-template-columns:repeat(2,minmax(0,1fr)) }
 .match .col { display:grid;grid-auto-rows:1fr;min-width:0 }
 .match .mt {min-width:0;overflow-wrap:anywhere}
-.thread {position:absolute;left:calc(50% - var(--bridge)/2);width:var(--bridge);height:100%;top:0;overflow:visible;pointer-events:none}
-.thread path { stroke-dasharray:1; animation:drawThread .4s ease-out }
-@keyframes drawThread {from{stroke-dashoffset:1}}
+/* Reveal a continuous path. Dashes clipped long diagonal matches on mobile. */
+.thread {position:absolute;top:0;height:100%;pointer-events:none;overflow:visible;fill:none;animation:drawThread .38s ease-out}
+@keyframes drawThread {from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+.wb-stars > span:not(.on) svg path:first-child {fill:none;stroke:#a4907b;stroke-width:3}
+.wb-stars > span:not(.on) svg path:not(:first-child) {display:none}
 .study .hint {outline:4px dashed #9e5c09;outline-offset:-6px}
 .w.lit { background:#ffdf69; box-shadow:0 0 0 3px #ffdf69; color:#483127 }
 #app.study .tt-corner:not(.jump,.encourage,.wave) .tt-arm {transform:rotate(140deg)}
