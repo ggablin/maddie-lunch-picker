@@ -729,19 +729,20 @@ body {
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* Number train: cars hooked together, one of them empty */
 .num-q { margin: 0; font: 800 clamp(30px, 4.6vw, 58px)/1.15 var(--word); color: var(--ink); text-align: center; }
-.train { display: flex; align-items: flex-end; gap: 10px; padding-bottom: 26px; position: relative; }
-.train::after { content: ''; position: absolute; left: -16px; right: -16px; bottom: 6px; height: 6px; border-radius: 3px; background: #c9ab86; }
-.car, .engine { position: relative; display: grid; place-items: center; border-radius: 18px 18px 10px 10px; }
-.car { width: clamp(118px, 17vw, 200px); height: clamp(104px, 16vh, 160px); background: #ffd76a; border: 4px solid #d9a521; }
-.car:nth-child(2) { background: #9fd4ff; border-color: #4b97d1; }
-.car:nth-child(3) { background: #ffb3cf; border-color: #e0679a; }
-.car + .car::before, .car + .engine::before { content: ''; position: absolute; left: -16px; bottom: 22px; width: 20px; height: 8px; background: #7a5a3a; border-radius: 4px; }
-.car-n { font: 800 clamp(52px, 7.6vw, 92px)/1 var(--word); color: var(--ink); }
-.car .num-slot { background: #fff; }
-.car i, .engine i { position: absolute; bottom: -24px; width: 34px; height: 34px; border-radius: 50%; background: #4a3a2c; border: 6px solid #8c7259; }
-.car i:first-of-type, .engine i:first-of-type { left: 14%; } .car i:last-of-type, .engine i:last-of-type { right: 14%; }
-.engine { width: clamp(100px, 13vw, 150px); height: clamp(120px, 19vh, 186px); background: #e9604a; border: 4px solid #b5402e; border-radius: 18px 40px 10px 10px; }
-.engine::after { content: ''; position: absolute; top: -26px; left: 22%; width: 26px; height: 30px; background: #4a3a2c; border-radius: 6px 6px 0 0; }
+/* One illustration under the real number and drop controls. */
+.train { position:relative; width:min(100%,980px,114vh); aspect-ratio:600/174; container-type:inline-size; }
+.train > svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.train .car { position:absolute; top:30%; left:calc(1% + var(--index) * 23%); width:21%; height:44%;
+  display:grid; place-items:center; font:800 min(9vw,86px)/1 var(--word); font-size:9cqw; color:#432b22 }
+.train .wide-number { font-size:7.5cqw }
+.train .num-slot { width:88%; height:94%; min-width:0; font:inherit; padding:0; border-width:clamp(2px,.8cqw,5px);
+  border-radius:3cqw; border-color:#9b6b3d; background:white }
+.train .num-slot.filled {border-color:#368556;background:#e0ffdf}
+.train .num-slot.drop-over {border-color:#366fba;background:#eef5ff}
+.train .puff {animation:puff 2.8s ease-in-out infinite; transform-box:fill-box;transform-origin:center}
+@keyframes puff {50%{transform:translate(-7px,-4px) scale(1.1)}}
+.train.solved {animation:toot .6s ease}
+@keyframes toot {35%{transform:translateY(-6px)}}
 /* My words: number game stars */
 .numbook { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: clamp(10px, 1.6vw, 18px); width: 100%; max-width: 1100px; margin-top: clamp(14px, 2.4vh, 26px); }
 .nb { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px; background: #f4f9ff; border: 3px solid #cfe2f6; border-radius: 22px; }
@@ -754,8 +755,6 @@ body {
   .cnt-field.two { flex-wrap: wrap; gap: 8px; }
   .cnt b { font-size: 13px; right: -6px; top: -6px; }
   .scatter .cnt { width: 52px; }
-  .car { width: 88px; height: 84px; } .engine { width: 70px; height: 96px; } .car i, .engine i { width: 24px; height: 24px; border-width: 4px; bottom: -18px; }
-  .car-n { font-size: 44px; }
   .tiles.num-tiles .tile { width: 84px; min-height: 80px; font-size: 42px; }
   .num-eq, .num-slot { font-size: 40px; }
 }

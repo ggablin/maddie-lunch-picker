@@ -814,10 +814,11 @@
       const wrong = [opp, ...(lv === 0 ? pool.filter(x => x !== swap) : pool)].filter(ok);
       const cars = dir === 'after' ? [n - 1, n, null] : [null, n, n + 1];
       chFrame(dir === 'after' ? 'What comes after?' : 'What comes before?', q, `<p class="num-q">${esc(q)}</p>
-        <div class="train">${cars.map(c => `<div class="car">${c === null ? '<span class="num-slot"></span>' : `<span class="car-n">${c}</span>`}<i></i><i></i></div>`).join('')}<div class="engine"><i></i><i></i></div></div>
+        <div class="train">${ICON.train}${cars.map((c,i) => `<div class="car${c >= 100 ? ' wide-number' : ''}" style="--index:${i}">${c === null ? '<span class="num-slot"></span>' : c}</div>`).join('')}</div>
         <div class="num-row"><div class="tiles num-tiles"></div></div>`, 'Math');
       prefetch([q, String(answer), line('mathRight'), line('tryAgain')]);
-      numAnswer({ answer, opts: numOpts(answer, wrong), slot: app.querySelector('.num-slot'), skill: 'next', next });
+      numAnswer({ answer, opts: numOpts(answer, wrong), slot: app.querySelector('.num-slot'), skill: 'next', next,
+        onRight: () => app.querySelector('.train').classList.add('solved') });
     },
 
     // Two groups of her food: 3 + 2 = ?  On the top level the first group is just a number, so she counts on from it.
