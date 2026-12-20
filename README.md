@@ -60,7 +60,7 @@ In admin (**Reading**): turn challenges to every section, start and end only, or
 
 With math on (admin > Math, on by default), the reading game comes at the start and after lunch, and a math game comes after fruit, treat and snack:
 
-- **Count them:** pictures of the food she just picked. She taps each one; it gets a check and its number while TT counts out loud. Then she drags the number into the box.
+- **Count them:** pictures of the food she just picked. She counts them herself (TT stays quiet); tapping one marks it with a check so she can keep her place. Then she drags the number into the box.
 - **Number train:** "What comes after 46?" A train with one empty car; she drags the right number in. Wrong choices are the ones kids mix up: the other direction, the digits swapped (64), ten off, two off.
 - **Add them up:** two groups of her food, like 3 + 2 = ?. TT asks "What is 3 plus 2?"
 - **TT eats:** "Maddie has 5 snacks. TT eats 2. How many are left?" The eaten ones fly into TT's mouth and leave dashed outlines.

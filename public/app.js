@@ -714,14 +714,14 @@
       chFrame('Count them!', line('countQ'), `${body}
         <div class="num-row"><span class="num-eq"><span class="mini art">${artFor(food)}</span><span class="eq">=</span><span class="num-slot"></span></span><div class="tiles num-tiles"></div></div>`, 'Math');
       const wrong = nearMiss(n, 1, 20);
-      prefetch([...Array.from({ length: n }, (_, i) => String(i + 1)), line('countFind'), line('mathRight'), line('tryAgain')]);
-      // Tap each picture once: it gets a check and its number, and TT counts out loud.
+      prefetch([String(n), line('countFind'), line('mathRight'), line('tryAgain')]);
+      // Tap each picture once to mark it with a check, so she can keep her place. She does the counting:
+      // TT stays quiet and no numbers show, so the answer isn't given away.
       let counted = 0;
       app.querySelectorAll('.cnt[data-i]').forEach(el => el.onclick = () => {
         if (el.classList.contains('on')) return;
-        counted++; el.classList.add('on'); el.querySelector('b').textContent = counted; sfx.tap();
-        if (counted === n) { say([String(counted), line('countFind')]); }
-        else say(String(counted));
+        counted++; el.classList.add('on'); el.querySelector('b').innerHTML = '&#10003;'; sfx.tap();
+        if (counted === n) say(line('countFind'));
       });
       numAnswer({ answer: n, opts: numOpts(n, wrong), slot: app.querySelector('.num-slot'), skill: 'count', next });
     },
