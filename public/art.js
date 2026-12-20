@@ -102,9 +102,20 @@
         <circle cx="${x}" cy="${y}" r="36" fill="none" stroke="#fbe38a" stroke-width="4" stroke-dasharray="6 10"/>`).join('')}`),
 
     pretzels: wrap(`${shadow}
-      <path id="pz" d="M62 132 C18 104 28 36 78 40 C118 44 116 98 100 110 C84 98 82 44 122 40 C172 36 182 104 138 132" fill="none" stroke="${INK}" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M62 132 C18 104 28 36 78 40 C118 44 116 98 100 110 C84 98 82 44 122 40 C172 36 182 104 138 132" fill="none" stroke="#b9682c" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
-      ${[[40, 70], [70, 42], [130, 42], [160, 72], [56, 112], [146, 112], [100, 100], [92, 66], [110, 70]].map(([x, y]) => `<rect x="${x - 3}" y="${y - 3}" width="6" height="6" rx="1" fill="#fff" transform="rotate(20 ${x} ${y})"/>`).join('')}`),
+      <g stroke="#773513" stroke-width="3.4" stroke-linejoin="round">
+        <path fill="#db7925" fill-rule="evenodd" d="
+          M100 39 C63 -15 5 19 8 65 Q9 89 31 110 Q27 129 51 130 Q72 145 100 145 Q128 145 149 130 Q173 129 169 110 Q191 89 192 65 C195 19 137 -15 100 39Z
+          M81 62 C63 34 37 32 36 62 Q35 79 52 95 Q71 81 81 62Z
+          M119 62 C137 34 163 32 164 62 Q165 79 148 95 Q129 81 119 62Z
+          M100 85 Q89 100 76 110 Q100 122 124 110 Q110 100 100 85Z"/>
+        <path fill="none" stroke-linecap="round" d="M31 110 Q70 81 81 62 M51 130 Q77 111 100 85 M100 39 Q129 82 169 110 M149 130 Q104 97 81 62"/>
+      </g>
+      <g fill="none" stroke-linecap="round">
+        <path d="M18 66 C16 23 56 7 81 32 M119 32 C146 9 182 30 182 63 M75 123 Q100 135 125 123 M45 111 L71 85 M99 57 Q123 91 157 113" stroke="#ffbc4e" stroke-width="9"/>
+        <path d="M23 42Q33 23 54 23 M139 23Q157 20 172 39 M88 127l11 2 M113 73l9 10" stroke="#ffdf88" stroke-width="3.5"/>
+      </g>
+      ${[[25,55],[41,29],[65,30],[88,46],[104,69],[131,98],[154,115],[176,71],[163,36],[138,29],[117,45],[76,88],[48,112],[29,87],[81,130],[115,129]].map(([x,y],i) =>
+        `<rect x="-3.5" y="-3" width="7" height="6" rx="1.8" transform="translate(${x} ${y}) rotate(${i*47})" fill="#fff" stroke="#96521c" stroke-width=".8"/>`).join('')}`),
 
     sunchips: wrap(`${shadow}
       ${[[70, 84, -14], [128, 80, 12], [100, 106, 0]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})">
