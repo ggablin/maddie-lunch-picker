@@ -93,7 +93,8 @@ Each game has 3 levels (counting: 1-10 in ten frames, 1-10 scattered, 11-20 in t
 3. Set variables:
    - `ADMIN_PIN` (required on Railway; admin stays locked without it)
    - `ELEVENLABS_API_KEY` (TT's voice)
-   - `OPENAI_API_KEY` (optional): turns on the sparkle **Make a photo** button in admin, which creates a food photo for an item from its name (OpenAI `gpt-image-2.6-flare`, override with `OPENAI_IMAGE_MODEL`; capped at 25 photos a day).
+   - `GEMINI_API_KEY` (optional): turns on the sparkle **Make a photo** button in admin, which creates a food photo for an item from its name (Google `gemini-nano-banana-3`, about 3 cents a photo, override with `GEMINI_IMAGE_MODEL`; capped at 25 photos a day). Uses Gemini's Interactions API and falls back to `generateContent` for older models.
+   - `OPENAI_API_KEY` (optional): the same button using OpenAI `gpt-image-2.6-flare` (override with `OPENAI_IMAGE_MODEL`). Only used when no Gemini key is set.
    - Text messages via Twilio: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM=+1...` (your Twilio number), `NOTIFY_PHONES=+1...,+1...`. US numbers must be registered for texting (toll-free verification) before Twilio will deliver.
    - Email via Resend: `RESEND_API_KEY`, `NOTIFY_EMAILS=you@x.com,wife@y.com`, `NOTIFY_FROM="Lunch Counter <lunch@your-verified-domain>"`. Pictures and links in the email use `RAILWAY_PUBLIC_DOMAIN` (set by Railway); set `PUBLIC_URL` to override.
    - and/or phone push via ntfy (free, no account): `NTFY_TOPIC=<long random string>`, then subscribe to that topic in the ntfy app on both phones.
