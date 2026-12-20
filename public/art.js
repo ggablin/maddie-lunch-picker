@@ -102,9 +102,23 @@
         <circle cx="${x}" cy="${y}" r="36" fill="none" stroke="#fbe38a" stroke-width="4" stroke-dasharray="6 10"/>`).join('')}`),
 
     pretzels: wrap(`${shadow}
-      <path id="pz" d="M62 132 C18 104 28 36 78 40 C118 44 116 98 100 110 C84 98 82 44 122 40 C172 36 182 104 138 132" fill="none" stroke="${INK}" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M62 132 C18 104 28 36 78 40 C118 44 116 98 100 110 C84 98 82 44 122 40 C172 36 182 104 138 132" fill="none" stroke="#b9682c" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
-      ${[[40, 70], [70, 42], [130, 42], [160, 72], [56, 112], [146, 112], [100, 100], [92, 66], [110, 70]].map(([x, y]) => `<rect x="${x - 3}" y="${y - 3}" width="6" height="6" rx="1" fill="#fff" transform="rotate(20 ${x} ${y})"/>`).join('')}`),
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        ${[
+          'M54 117 C84 98 103 28 137 28 C187 28 190 90 151 117 C123 137 77 137 49 117 C10 90 13 28 63 28 C97 28 116 98 146 117',
+          // Lay the near strand over the center crossing.
+          'M63 28 C97 28 116 98 146 117',
+        ].map((d, i) => [
+          ['#67321e', 30, 0, 0], ['#a54c1b', 24, 0, 0],
+          ['#d87924', 19, 0, -2], ['#f5a544', 10, -1, -5],
+        ].map(([color, width, x, y]) =>
+          `<g transform="translate(${x} ${y})" stroke="${color}" stroke-width="${width}">
+            <path d="${d}" stroke-linecap="${i ? 'butt' : 'round'}"/>
+            ${i ? '<path d="M146 117h.1"/>' : ''}
+          </g>`).join('')).join('')}
+        <path d="M30 62 Q31 31 57 23 M117 31 Q137 13 158 31 M89 126 Q111 129 126 123 M88 39 L99 55" stroke="#ffda85" stroke-width="3.5"/>
+      </g>
+      ${[[35,49,21],[53,29,-14],[74,32,30],[96,60,-20],[108,77,24],[127,102,-20],[147,119,13],[169,82,-26],[162,43,35],[140,26,-20],[118,43,16],[78,95,32],[54,116,-12],[32,84,24],[84,130,-18],[115,131,24]].map(([x,y,r]) =>
+        `<rect x="-3.5" y="-3" width="7" height="6" rx="1.8" transform="translate(${x} ${y}) rotate(${r})" fill="#fff" stroke="#96521c" stroke-width=".8"/>`).join('')}`),
 
     sunchips: wrap(`${shadow}
       ${[[70, 84, -14], [128, 80, 12], [100, 106, 0]].map(([x, y, r]) => `<g transform="translate(${x} ${y}) rotate(${r})">
