@@ -180,7 +180,7 @@ function allowedPhrases(menu) {
 // Reading challenges: each trick word on its own, plus the sentences she can build from the menu.
 const trickWords = menu => (Array.isArray(menu.trickWords) && menu.trickWords.length ? menu.trickWords : TRICK_WORDS);
 // Math phrases are always allowed; they're only pre-recorded while math challenges are on.
-const readingPhrases = (menu, warm) => new Set([...trickWords(menu), ...sentencePhrases(menu), ...(!warm || mathOn(menu) ? mathPhrases() : [])]);
+const readingPhrases = (menu, warm) => new Set([...trickWords(menu), ...sentencePhrases(menu), ...(!warm || mathOn(menu) ? mathPhrases(menu.kidName || 'Maddie') : [])]);
 
 const ttsKey = (voice, text) => crypto.createHash('sha1').update(`${voice}|${ELEVEN_MODEL}|${text}`).digest('hex');
 const inflight = new Map();
@@ -402,7 +402,9 @@ const stickersUnlocked = (L, words) => 1 + giftStickers(L) + Object.values(stars
 // Every level earns a star per night she gets it right on the first try; 3 stars on a level = a sticker.
 //   count: 0 = 1-10 in rows, 1 = 1-10 scattered, 2 = 11-20 in ten frames
 //   next:  0 = numbers to 20, 1 = to 50, 2 = to 99 (admin can cap it with "Highest number")
-const MATH_SKILLS = ['count', 'next'];
+//   add:   0 = sums to 5, 1 = sums to 10, 2 = sums to 10 counting on (first group shown as a number)
+//   sub:   0 = from 5 or less, 1 = from 10 or less, 2 = from 10 or less with the number sentence (7 - 3 = ?)
+const MATH_SKILLS = ['count', 'next', 'add', 'sub'];
 const MATH_MAXES = [20, 50, 99];
 const mathOn = menu => menu.math !== 'off';
 const mathCap = (menu, skill) => skill === 'next' ? Math.max(0, MATH_MAXES.indexOf(MATH_MAXES.includes(menu.mathMax) ? menu.mathMax : 99)) : 2;

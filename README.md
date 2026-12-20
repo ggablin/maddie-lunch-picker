@@ -62,10 +62,12 @@ With math on (admin > Math, on by default), the reading game comes at the start 
 
 - **Count them:** pictures of the food she just picked. She taps each one; it gets a check and its number while TT counts out loud. Then she drags the number into the box.
 - **Number train:** "What comes after 46?" A train with one empty car; she drags the right number in. Wrong choices are the ones kids mix up: the other direction, the digits swapped (64), ten off, two off.
+- **Add them up:** two groups of her food, like 3 + 2 = ?. TT asks "What is 3 plus 2?"
+- **TT eats:** "Maddie has 5 snacks. TT eats 2. How many are left?" The eaten ones fly into TT's mouth and leave dashed outlines.
 
-Each game has 3 levels (counting: 1-10 in ten frames, 1-10 scattered, 11-20 in two ten frames; number train: to 20, to 50, to 99). Five right on the first try in a row moves her up, two misses in a row move her down. The admin "Highest number" setting caps the number train. A level earns a star per night she gets it right on the first try; 3 stars on a level unlock a lunchbox sticker. Her number stars show at the bottom of My words. Numbers 0-100 and every "What comes after/before N?" question are recorded whole (about 300 clips, made by the voice warm-up). Progress is saved in `learning.json` under `math`.
+The four games rotate so she doesn't get the same one twice in an order.
 
-Planned next: addition to 10 with food pictures, and "TT eats some" subtraction stories.
+Each game has 3 levels (counting: 1-10 in ten frames, 1-10 scattered, 11-20 in two ten frames; number train: to 20, to 50, to 99; adding: sums to 5, sums to 10, counting on from a number; TT eats: from 5, from 10, from 10 with "7 - 3 = ?" written). Five right on the first try in a row moves her up, two misses in a row move her down. The admin "Highest number" setting caps the number train. A level earns a star per night she gets it right on the first try; 3 stars on a level unlock a lunchbox sticker. Her number stars show at the bottom of My words. Numbers 0-100 and every question are recorded whole (about 400 clips, made by the voice warm-up). Progress is saved in `learning.json` under `math`.
 
 ## TT's pronunciation
 `public/lines.js` has a `PRONOUNCE` table per mode. The screen keeps the normal spelling; only the text sent to ElevenLabs is respelled (for example "Fuhgeddaboudit" is sent as "forget about it"). Changing a respelling re-records just the affected lines.
