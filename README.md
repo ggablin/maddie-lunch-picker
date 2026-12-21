@@ -29,6 +29,9 @@ With more than one kid switched on (admin > Settings > Kids), the kiosk opens on
 
 Levels, stars and stickers follow the same rules as Maddie's math games.
 
+## Test copy (`/test/`)
+The real kiosk on throwaway data: same menu, same recorded voices, but progress and orders go to a temp folder that starts as a copy of the real progress. It sends no emails or texts and has no admin. **Start over** in the corner tag makes a fresh copy; so does every deploy. New voice clips it needs are saved with the real ones.
+
 ## Run locally
 ```
 node server.js

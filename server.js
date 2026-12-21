@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const os = require('os');
 
 // Load .env for local runs (Railway sets real variables). Strips Windows \r line endings.
 try {
@@ -46,7 +47,14 @@ if (!fs.existsSync(MENU_FILE)) {
   console.log('Seeded menu at', MENU_FILE);
 }
 const getMenu = () => readJson(MENU_FILE, {});
-const getOrders = () => readJson(ORDERS_FILE, []);
+// The test copy at /test/ plays like the real kiosk (same menu, same voices) but keeps its progress and orders here:
+// a throwaway folder outside DATA_DIR, emptied whenever the server starts. Nothing under /test/ can write to DATA_DIR,
+// apart from voice clips, which are shared.
+const TEST_DIR = path.join(os.tmpdir(), 'lunch-test-' + (Number(process.env.PORT) || 3000));
+const resetTest = () => { fs.rmSync(TEST_DIR, { recursive: true, force: true }); fs.mkdirSync(TEST_DIR, { recursive: true }); };
+resetTest();
+const ordersFile = test => (test ? path.join(TEST_DIR, 'orders.json') : ORDERS_FILE);
+const getOrders = test => readJson(ordersFile(test), []);
 
 // ---------- kids ----------
 // The first kid is the one who orders lunch. Her settings live at the top level of menu.json and her progress in
@@ -60,12 +68,18 @@ const moreKids = menu => (Array.isArray(menu.kids) ? menu.kids : DEFAULT_KIDS);
 const kidList = menu => [{ id: FIRST_KID, name: menu.kidName || 'Maddie', avatar: FIRST_KID }, ...moreKids(menu).filter(k => !k.off).map(({ id, name, avatar }) => ({ id, name, avatar }))];
 // The menu as one kid sees it: shared foods and voice, with her own name, level and learning settings.
 // No id means the first kid. An unknown id returns null, never another kid's profile.
-function kidMenu(menu, id) {
-  if (!id || id === FIRST_KID) return { ...menu, kidId: FIRST_KID, kidName: menu.kidName || 'Maddie', avatar: FIRST_KID, level: 'k', lunch: true };
+function kidMenu(menu, id, test = false) {
+  if (!id || id === FIRST_KID) return { ...menu, test, kidId: FIRST_KID, kidName: menu.kidName || 'Maddie', avatar: FIRST_KID, level: 'k', lunch: true };
   const k = moreKids(menu).find(x => x.id === id);
-  return k ? { ...menu, kidId: k.id, kidName: k.name, avatar: k.avatar, level: 'prek', lunch: false, trickWords: k.trickWords, math: k.math, challenges: 'all' } : null;
+  return k ? { ...menu, test, kidId: k.id, kidName: k.name, avatar: k.avatar, level: 'prek', lunch: false, trickWords: k.trickWords, math: k.math, challenges: 'all' } : null;
 }
 function kidFile(m, name) {
+  if (m.test) {
+    const file = path.join(TEST_DIR, m.kidId + '-' + name);
+    // Starts as a copy of her real progress, so the test shows the words and levels she has now.
+    if (!fs.existsSync(file)) { const real = kidFile({ ...m, test: false }, name); if (fs.existsSync(real)) fs.copyFileSync(real, file); }
+    return file;
+  }
   if (m.kidId === FIRST_KID) return path.join(DATA_DIR, name);
   const dir = path.join(DATA_DIR, 'kids', m.kidId);
   fs.mkdirSync(dir, { recursive: true });
@@ -564,7 +578,7 @@ function publicMenu(menu = kidMenu(getMenu())) {
   const entry = (menu.schoolLunch || {})[date];
   const out = {
     kidId: menu.kidId, kidName: menu.kidName, avatar: menu.avatar, level: menu.level, lunch: menu.lunch,
-    kids: kidList(getMenu()),
+    kids: kidList(getMenu()), test: menu.test || undefined,
     readAloud: menu.readAloud !== false,
     sounds: menu.sounds !== false,
     wiseguy: !!menu.wiseguy,
@@ -579,7 +593,7 @@ function publicMenu(menu = kidMenu(getMenu())) {
   };
   for (const k of LISTS) out[k] = (menu[k] || []).filter(i => i.available !== false && i.name && i.name.trim()).map(({ id, name, art, image }) => ({ id, name: name.trim(), art, image }));
   // One order per lunch: once she has sent one for this day, the kiosk shows it instead of the menu.
-  const o = menu.lunch && getOrders().find(x => x.forDate === date);
+  const o = menu.lunch && getOrders(menu.test).find(x => x.forDate === date);
   out.ordered = o ? { placedAt: o.placedAt, items: orderPics(o, menu, entry) } : null;
   return out;
 }
@@ -629,10 +643,15 @@ function validMenu(m) {
 // ---------- routes ----------
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
-  const p = url.pathname;
+  // /test/... is the same kiosk on throwaway data. Only the kiosk's own calls exist there: no admin, no emails.
+  const test = url.pathname === '/test' || url.pathname.startsWith('/test/');
+  const p = test ? url.pathname.slice(5) || '/' : url.pathname;
   // Whose data this is about (?kid=millie). An unknown kid is refused rather than counted as someone else.
-  const forKid = () => { const m = kidMenu(getMenu(), url.searchParams.get('kid')); if (!m) send(res, 404, { error: 'No such kid' }); return m; };
+  const forKid = () => { const m = kidMenu(getMenu(), url.searchParams.get('kid'), test); if (!m) send(res, 404, { error: 'No such kid' }); return m; };
   try {
+    if (url.pathname === '/test') { res.writeHead(302, { Location: '/test/' }); return res.end(); }
+    if (test && p === '/api/reset' && req.method === 'POST') { resetTest(); return send(res, 200, { ok: true }); }
+    if (test && (p === '/admin' || p.startsWith('/uploads') || (p.startsWith('/api/') && !['/api/menu', '/api/tts', '/api/order', '/api/learn', '/api/lunchbox'].includes(p)))) return send(res, 404, { error: 'Not in the test copy' });
     if (p === '/healthz') return send(res, 200, 'ok');
 
     if (p === '/api/menu' && req.method === 'GET') { const m = forKid(); return m && send(res, 200, publicMenu(m)); }
@@ -655,10 +674,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p === '/api/order' && req.method === 'POST') {
-      if (rateLimited()) return send(res, 429, { error: 'Too many orders, try again later' });
+      if (!test && rateLimited()) return send(res, 429, { error: 'Too many orders, try again later' });
       const body = await readBody(req, 64 * 1024);
-      const menu = kidMenu(getMenu());   // only the first kid orders lunch
-      const pub = publicMenu();
+      const menu = kidMenu(getMenu(), null, test);   // only the first kid orders lunch
+      const pub = publicMenu(menu);
       const find = (list, id) => id ? (menu[list] || []).find(i => i.id === id) : null;
       const order = {
         id: crypto.randomUUID(),
@@ -677,14 +696,15 @@ const server = http.createServer(async (req, res) => {
       if (body.forDate && body.forDate !== pub.forDate) return send(res, 409, { error: 'The menu changed. Reloading.', forDate: pub.forDate });
       if (!order.buying && !order.main && !order.fruit && !order.treat && !order.snack) return send(res, 400, { error: 'Pick a lunch first' });
       // One order per school day. A parent can clear it in admin to let her pick again.
-      if (getOrders().some(o => o.forDate === order.forDate)) return send(res, 423, { error: 'Lunch is already ordered', locked: true, forDate: order.forDate });
-      const orders = getOrders();
+      if (getOrders(test).some(o => o.forDate === order.forDate)) return send(res, 423, { error: 'Lunch is already ordered', locked: true, forDate: order.forDate });
+      const orders = getOrders(test);
       orders.push(order);
-      writeJson(ORDERS_FILE, orders.slice(-500));
+      writeJson(ordersFile(test), orders.slice(-500));
       const kid = pub.kidName;
       const text = orderText(kid, order);
       // The order is saved, so answer the kiosk now and send the messages in the background.
       send(res, 200, { ok: true, order, text });
+      if (test) return;   // a test order tells nobody
       let mail = null;
       try { mail = orderEmail(kid, order, menu); } catch (e) { console.error('Order email build failed:', e.message); }
       notify(`${kid}'s lunch order`, mail ? `${text}\n\n${report.reportText(mail.rep)}` : text, mail && mail.html)
