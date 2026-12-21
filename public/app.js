@@ -1501,6 +1501,17 @@
     })(t0);
   }
 
+  // ---------- the test copy ----------
+  // On /test/ a tag in the corner says so, and starts it over with a fresh copy of the real progress.
+  if (/^\/test\//.test(location.pathname)) {
+    document.title = 'TEST Lunch Counter';
+    const tag = document.createElement('div');
+    tag.className = 'test-tag';
+    tag.innerHTML = '<b>Test copy.</b> Nothing here is saved or sent. <button type="button">Start over</button>';
+    tag.querySelector('button').onclick = async () => { await fetch('api/reset', { method: 'POST' }).catch(() => {}); location.reload(); };
+    document.body.appendChild(tag);
+  }
+
   // ---------- boot ----------
   // Reload the menu each time we return to the welcome screen so admin edits show up.
   const forKid = path => path + (menu && menu.kidId ? '?kid=' + encodeURIComponent(menu.kidId) : '');
