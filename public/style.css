@@ -781,3 +781,43 @@ body {
 .tray-stk.used svg { opacity: .35; filter: grayscale(.6); }
 .lb-stk.wiggle svg { animation: shake .6s ease; }
 .played .done-go { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+
+/* ---------- Who's playing? ---------- */
+.who { display: flex; flex-direction: column; align-items: center; gap: clamp(14px, 3vh, 34px); width: 100%; position: relative; z-index: 1; }
+.who-row { display: flex; justify-content: center; gap: clamp(16px, 4vw, 56px); width: 100%; }
+.who-card { flex: 0 1 min(38vw, 340px); min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 14px 14px; cursor: pointer;
+  background: #fffdf8; border: 4px solid #fff; outline: 2px dashed #87533145; outline-offset: -11px; border-radius: 30px; box-shadow: 0 var(--press) 0 #d8bb98, 0 12px 24px #73532b1f;
+  font: 700 clamp(30px, 5vw, 58px)/1.1 var(--word); color: var(--ink); -webkit-user-select: none; user-select: none;
+  animation: cardIn .5s cubic-bezier(.3, 1.4, .5, 1) backwards; animation-delay: calc(var(--i, 0) * 100ms); }
+.who-card img { width: auto; max-width: 100%; height: min(42vh, 36vw); object-fit: contain; pointer-events: none; }
+.who-card:active { transform: translateY(var(--press)); box-shadow: none; }
+.who-card.picked { outline: 4px solid #298257; background: #e2ffea; }
+.who-card:focus-visible, .who-switch:focus-visible { outline: 4px solid #366fba; outline-offset: 4px; }
+.who-switch { position: fixed; z-index: 5; top: max(14px, env(safe-area-inset-top)); right: 14px; padding: 6px 10px; border: 3px solid #fff; border-radius: 999px; background: #fffdf8; box-shadow: 0 4px 0 #d8bb98, 0 6px 14px #73532b1f; cursor: pointer; }
+.who-switch .faces { display: flex; }
+.face { width: 54px; height: 54px; border-radius: 50%; overflow: hidden; background: #ffe9d2; border: 3px solid #fff; position: relative; opacity: .6; }
+.face + .face { margin-left: -10px; }
+.face.me { opacity: 1; border-color: #f3a712; z-index: 1; }
+.face img { position: absolute; width: 84px; left: -18px; top: -10px; pointer-events: none; }
+
+/* ---------- Preschool games ---------- */
+.name-tiles { flex-wrap: wrap; }
+.name-tiles b { width: 1.35em; aspect-ratio: 1; display: grid; place-items: center; font: 700 clamp(34px, 5vw, 62px)/1 var(--word); color: #fff; background: var(--t); border: 4px solid #fff; border-radius: 16px;
+  box-shadow: 0 4px 10px #73532b33; text-shadow: 0 2px 0 #3d2b1f66; animation: bob 2.4s ease-in-out infinite; }
+.name-tiles b:nth-child(even) { animation-delay: .5s; }
+.tiles.pk .tile { min-height: clamp(190px, 38vh, 340px); font-size: clamp(100px, 17vw, 210px); }
+.tiles.pk.pics .tile { font-size: clamp(24px, 3.4vw, 42px); }
+.tiles.pk.pics .tile-pic { width: min(100%, 30vh); }
+.tiles.pk.pics .tile > span:last-child { min-height: 1.1em; }
+.tiles.pk.groups .grp { grid-template-columns: repeat(min(var(--c, 5), 4), clamp(44px, min(9vw, 12vh), 100px)); background: transparent; border: 0; }
+.pk-count { display: grid; grid-template-columns: repeat(var(--c, 5), clamp(56px, min(14vw, 17vh), 150px)); justify-content: center; }
+.pk-count .cnt.on .art { opacity: .8; }
+.pk-count .cnt b { font-size: clamp(20px, 2.6vw, 30px); }
+@media (max-width: 600px) {
+  .tiles.pk.n3 { --n: 3; gap: 8px; }
+  .tiles.pk .tile, .tiles.pk.n3 .tile { min-height: 150px; font-size: 76px; padding: 8px 4px; }
+  .tiles.pk.n3.pics .tile { font-size: 16px; }
+  .tiles.pk.groups .grp { grid-template-columns: repeat(min(var(--c, 5), 3), 40px); }
+  .face { width: 38px; height: 38px; } .face img { width: 60px; left: -13px; top: -7px; }
+  .who-switch { padding: 3px 6px; top: max(8px, env(safe-area-inset-top)); right: 8px; }
+}

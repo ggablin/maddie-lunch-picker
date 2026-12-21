@@ -13,7 +13,7 @@ try {
   }
 } catch { /* no .env file */ }
 
-const { fixedPhrases, spoken, TRICK_WORDS, sentencePhrases, mathPhrases } = require('./public/lines.js');
+const { fixedPhrases, spoken, TRICK_WORDS, sentencePhrases, mathPhrases, letterOrder, prekPhrases } = require('./public/lines.js');
 
 const PORT = Number(process.env.PORT) || 3000;
 // On Railway, mount a volume at /data so menu edits, photos and order history survive deploys.
@@ -21,8 +21,6 @@ const DATA_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : pat
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const MENU_FILE = path.join(DATA_DIR, 'menu.json');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
-const LEARN_FILE = path.join(DATA_DIR, 'learning.json');
-const ATTEMPTS_FILE = path.join(DATA_DIR, 'attempts.json');
 const report = require('./report.js');
 // Public address, for links and pictures in emails.
 const BASE_URL = (process.env.PUBLIC_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : 'http://localhost:' + (Number(process.env.PORT) || 3000))).replace(/\/$/, '');
@@ -49,6 +47,32 @@ if (!fs.existsSync(MENU_FILE)) {
 }
 const getMenu = () => readJson(MENU_FILE, {});
 const getOrders = () => readJson(ORDERS_FILE, []);
+
+// ---------- kids ----------
+// The first kid is the one who orders lunch. Her settings live at the top level of menu.json and her progress in
+// /data/learning.json and /data/attempts.json, exactly where they were before there were profiles.
+// Everyone else is an entry in menu.kids and keeps progress in /data/kids/<id>/, so kids can't touch each other's stats.
+//   { id, name, avatar, level: 'prek', off?: true, trickWords?: ['M', ...] (letters), math?: 'on'|'off' }
+const FIRST_KID = 'maddie';
+const AVATARS = ['maddie', 'millie'];
+const DEFAULT_KIDS = [{ id: 'millie', name: 'Millie', avatar: 'millie', level: 'prek' }];
+const moreKids = menu => (Array.isArray(menu.kids) ? menu.kids : DEFAULT_KIDS);
+const kidList = menu => [{ id: FIRST_KID, name: menu.kidName || 'Maddie', avatar: FIRST_KID }, ...moreKids(menu).filter(k => !k.off).map(({ id, name, avatar }) => ({ id, name, avatar }))];
+// The menu as one kid sees it: shared foods and voice, with her own name, level and learning settings.
+// No id means the first kid. An unknown id returns null, never another kid's profile.
+function kidMenu(menu, id) {
+  if (!id || id === FIRST_KID) return { ...menu, kidId: FIRST_KID, kidName: menu.kidName || 'Maddie', avatar: FIRST_KID, level: 'k', lunch: true };
+  const k = moreKids(menu).find(x => x.id === id);
+  return k ? { ...menu, kidId: k.id, kidName: k.name, avatar: k.avatar, level: 'prek', lunch: false, trickWords: k.trickWords, math: k.math, challenges: 'all' } : null;
+}
+function kidFile(m, name) {
+  if (m.kidId === FIRST_KID) return path.join(DATA_DIR, name);
+  const dir = path.join(DATA_DIR, 'kids', m.kidId);
+  fs.mkdirSync(dir, { recursive: true });
+  return path.join(dir, name);
+}
+// Admin edits the whole menu, so it always gets the kids spelled out.
+const adminMenu = () => { const m = getMenu(); return { ...m, kids: moreKids(m) }; };
 
 // ---------- dates ----------
 // Today's date in the family's time zone, as YYYY-MM-DD.
@@ -171,20 +195,22 @@ const voiceFor = (menu, mode) => mode === 'wiseguy'
 
 // The only text TT will ever send to ElevenLabs: his fixed lines plus the words on the menu.
 function allowedPhrases(menu) {
-  const kid = menu.kidName || 'Maddie';
-  const set = new Set([...fixedPhrases('normal', kid), ...fixedPhrases('wiseguy', kid), 'No thanks', 'Pack my lunch']);
+  const kids = kidList(menu).map(k => kidMenu(menu, k.id));
+  const set = new Set(['No thanks', 'Pack my lunch']);
+  for (const k of kids) for (const mode of ['normal', 'wiseguy']) for (const t of fixedPhrases(mode, k.kidName)) set.add(t);
   for (const k of ['mains', 'fruits', 'treats', 'snacks']) for (const i of menu[k] || []) if (i.name) set.add(i.name.trim());
   for (const e of Object.values(menu.schoolLunch || {})) {
     if (e && e.name) set.add(e.name.trim());
     for (const t of (e && e.onTheGo) || []) set.add(t.name.trim());
   }
-  for (const t of readingPhrases(menu)) set.add(t);
+  for (const k of kids) for (const t of readingPhrases(k)) set.add(t);
   return set;
 }
 // Reading challenges: each trick word on its own, plus the sentences she can build from the menu.
-const trickWords = menu => (Array.isArray(menu.trickWords) && menu.trickWords.length ? menu.trickWords : TRICK_WORDS);
+// For a preschooler the "words" are letters, starting with the ones in her name.
+const trickWords = menu => (Array.isArray(menu.trickWords) && menu.trickWords.length ? menu.trickWords : menu.level === 'prek' ? letterOrder(menu.kidName) : TRICK_WORDS);
 // Math phrases are always allowed; they're only pre-recorded while math challenges are on.
-const readingPhrases = (menu, warm) => new Set([...trickWords(menu), ...sentencePhrases(menu), ...(!warm || mathOn(menu) ? mathPhrases(menu.kidName || 'Maddie') : [])]);
+const readingPhrases = (menu, warm) => menu.level === 'prek' ? prekPhrases() : new Set([...trickWords(menu), ...sentencePhrases(menu), ...(!warm || mathOn(menu) ? mathPhrases(menu.kidName || 'Maddie') : [])]);
 
 const ttsKey = (voice, text) => crypto.createHash('sha1').update(`${voice}|${ELEVEN_MODEL}|${text}`).digest('hex');
 const inflight = new Map();
@@ -243,7 +269,7 @@ let warming = null;
 function warmVoices() {
   if (warming || !ELEVEN_KEY()) return warming;
   warming = (async () => {
-    const menu = getMenu(), kid = menu.kidName || 'Maddie';
+    const menu = getMenu(), kids = kidList(menu).map(k => kidMenu(menu, k.id));
     const menuWords = new Set(['No thanks', 'Pack my lunch']);
     for (const k of ['mains', 'fruits', 'treats', 'snacks']) for (const i of menu[k] || []) if (i.name) menuWords.add(i.name.trim());
     for (const e of Object.values(menu.schoolLunch || {})) {
@@ -252,7 +278,7 @@ function warmVoices() {
     }
     // Only the active mode is warmed; the other mode fills in on demand if it is switched on.
     const mode = menu.wiseguy ? 'wiseguy' : 'normal', voice = voiceFor(menu, mode);
-    const jobs = [...new Set([...fixedPhrases(mode, kid), ...menuWords, ...readingPhrases(menu, true)])].map(t => [voice, spoken(t, mode)]);
+    const jobs = [...new Set([...menuWords, ...kids.flatMap(k => [...fixedPhrases(mode, k.kidName), ...readingPhrases(k, true)])])].map(t => [voice, spoken(t, mode)]);
     let made = 0, failed = 0, lastError = null;
     for (const [voice, text] of jobs) {
       const existed = fs.existsSync(path.join(TTS_DIR, ttsKey(voice, text) + '.mp3'));
@@ -418,28 +444,31 @@ async function syncSchoolMenu() {
 // ---------- reading progress ----------
 // learning.json: { words: { the: { seen, firstTry, days: [YYYY-MM-DD...], last } }, wod: { day, word } }
 // A word earns one star per day she reads it right on the first try, up to 3 stars.
-const getAttempts = () => { const a = readJson(ATTEMPTS_FILE, []); return Array.isArray(a) ? a : []; };
+// Everything below takes a kid's view of the menu (kidMenu), which says whose files to use.
+const getAttempts = m => { const a = readJson(kidFile(m, 'attempts.json'), []); return Array.isArray(a) ? a : []; };
 // The order email: the lunch with pictures, plus today's report card from the question log.
 function orderEmail(kid, order, menu) {
-  const rep = report.dayReport(getAttempts(), todayISO(), getLearning());
+  const rep = report.dayReport(getAttempts(menu), todayISO(), getLearning(menu));
   const pics = orderPics(order, menu, (menu.schoolLunch || {})[order.forDate]);
   return { rep, html: report.orderEmailHTML({ kid, order, when: longDate(order.forDate), pics, rep, base: BASE_URL }) };
 }
-const getLearning = () => { const L = readJson(LEARN_FILE, {}); L.words = L.words || {}; return L; };
+const getLearning = m => { const L = readJson(kidFile(m, 'learning.json'), {}); L.words = L.words || {}; return L; };
+const saveLearning = (m, L) => writeJson(kidFile(m, 'learning.json'), L);
 const starsMap = (L, words) => Object.fromEntries(words.map(w => [w, Math.min(3, ((L.words[w] || {}).days || []).length)]));
 // Today's word: one of the words with the fewest stars, the same all day so the whole evening agrees.
-function wordOfDay(L, words) {
+function wordOfDay(L, words, m) {
   const day = todayISO();
   if (!words.length) return null;
   if (L.wod && L.wod.day === day && words.includes(L.wod.word)) return L.wod.word;
   const st = starsMap(L, words);
-  const pool = words.filter(w => st[w] < 3).length ? words.filter(w => st[w] < 3) : words;
+  let pool = words.filter(w => st[w] < 3).length ? words.filter(w => st[w] < 3) : words;
+  if (m.level === 'prek') pool = pool.slice(0, 6);   // the letters she's working on now
   const fewest = Math.min(...pool.map(w => st[w]));
   const low = pool.filter(w => st[w] === fewest && w !== (L.wod && L.wod.word));
   const from = low.length ? low : pool;
   const word = from[parseInt(crypto.createHash('sha1').update(day).digest('hex').slice(0, 8), 16) % from.length];
   L.wod = { day, word };
-  writeJson(LEARN_FILE, L);
+  saveLearning(m, L);
   return word;
 }
 const LUNCHBOX_COLORS = ['purple', 'pink', 'blue', 'green', 'orange', 'yellow'];
@@ -448,7 +477,7 @@ const LUNCHBOX_COLORS = ['purple', 'pink', 'blue', 'green', 'orange', 'yellow'];
 // right away; the next one she earns by reading is the 5th, the first sparkly sticker.
 const STARTER_GIFT = 3;
 const giftStickers = L => (Number.isInteger(L.bonusStickers) ? L.bonusStickers : STARTER_GIFT);
-const stickersUnlocked = (L, words) => 1 + giftStickers(L) + Object.values(starsMap(L, words)).filter(n => n >= 3).length + mathStickers(L);
+const stickersUnlocked = (L, words, m) => 1 + giftStickers(L) + Object.values(starsMap(L, words)).filter(n => n >= 3).length + mathStickers(L, m);
 
 // ---------- math progress ----------
 // L.math = { count: { level, streak, miss, seen, firstTry, last, days: { 0: [YYYY-MM-DD...], 1: [...], 2: [...] } }, next: {...} }
@@ -458,22 +487,24 @@ const stickersUnlocked = (L, words) => 1 + giftStickers(L) + Object.values(stars
 //   next:  0 = numbers to 20, 1 = to 50, 2 = to 99 (admin can cap it with "Highest number")
 //   add:   0 = sums to 5, 1 = sums to 10, 2 = sums to 10 counting on (first group shown as a number)
 //   sub:   0 = from 5 or less, 1 = from 10 or less, 2 = from 10 or less with the number sentence (7 - 3 = ?)
-const MATH_SKILLS = ['count', 'next', 'add', 'sub'];
+// Preschool (level 'prek') has its own three:
+//   count: 0 = 1-3, 1 = 1-5, 2 = 1-10   shape: 0 = colors, 1 = shapes, 2 = both   more: 0 = far apart, 1 = to 6, 2 = close
+const mathSkills = m => (m.level === 'prek' ? ['count', 'shape', 'more'] : ['count', 'next', 'add', 'sub']);
 const MATH_MAXES = [20, 50, 99];
 const mathOn = menu => menu.math !== 'off';
 const mathCap = (menu, skill) => skill === 'next' ? Math.max(0, MATH_MAXES.indexOf(MATH_MAXES.includes(menu.mathMax) ? menu.mathMax : 99)) : 2;
 const mathSkill = (L, skill) => { L.math = L.math || {}; const m = L.math[skill] = L.math[skill] || {}; m.level = m.level || 0; m.days = m.days || {}; return m; };
-const mathStars = L => Object.fromEntries(MATH_SKILLS.map(k => [k, [0, 1, 2].map(lv => Math.min(3, (((L.math || {})[k] || {}).days || {})[lv]?.length || 0))]));
-const mathStickers = L => Object.values(mathStars(L)).flat().filter(n => n >= 3).length;
+const mathStars = (L, m) => Object.fromEntries(mathSkills(m).map(k => [k, [0, 1, 2].map(lv => Math.min(3, (((L.math || {})[k] || {}).days || {})[lv]?.length || 0))]));
+const mathStickers = (L, m) => Object.values(mathStars(L, m)).flat().filter(n => n >= 3).length;
 const mathPublic = (L, menu) => ({
-  on: mathOn(menu), max: MATH_MAXES[mathCap(menu, 'next')], stars: mathStars(L),
-  levels: Object.fromEntries(MATH_SKILLS.map(k => [k, Math.min(mathCap(menu, k), ((L.math || {})[k] || {}).level || 0)])),
+  on: mathOn(menu), max: MATH_MAXES[mathCap(menu, 'next')], stars: mathStars(L, menu),
+  levels: Object.fromEntries(mathSkills(menu).map(k => [k, Math.min(mathCap(menu, k), ((L.math || {})[k] || {}).level || 0)])),
 });
 function learningPublic(menu) {
-  const words = trickWords(menu), L = getLearning();
+  const words = trickWords(menu), L = getLearning(menu);
   return {
-    challenges: ['all', 'ends', 'off'].includes(menu.challenges) ? menu.challenges : 'all', words, stars: starsMap(L, words), wordOfDay: wordOfDay(L, words),
-    math: mathPublic(L, menu), stickers: stickersUnlocked(L, words), lunchbox: oneEach(Array.isArray(L.lunchbox) ? L.lunchbox : []), lunchboxColor: L.lunchboxColor || 'purple',
+    challenges: ['all', 'ends', 'off'].includes(menu.challenges) ? menu.challenges : 'all', words, stars: starsMap(L, words), wordOfDay: wordOfDay(L, words, menu),
+    math: mathPublic(L, menu), stickers: stickersUnlocked(L, words, menu), lunchbox: oneEach(Array.isArray(L.lunchbox) ? L.lunchbox : []), lunchboxColor: L.lunchboxColor || 'purple',
   };
 }
 
@@ -528,12 +559,12 @@ const LISTS = ['mains', 'fruits', 'treats', 'snacks'];
 // Only one of each sticker on her lunchbox. If an old save has copies, keep the last one (it sits on top).
 const oneEach = items => items.filter((it, k) => !items.slice(k + 1).some(b => b && it && b.i === it.i));
 
-function publicMenu() {
-  const menu = getMenu();
+function publicMenu(menu = kidMenu(getMenu())) {
   const { date, isTomorrow } = nextSchoolDay(menu);
   const entry = (menu.schoolLunch || {})[date];
   const out = {
-    kidName: menu.kidName || 'Maddie',
+    kidId: menu.kidId, kidName: menu.kidName, avatar: menu.avatar, level: menu.level, lunch: menu.lunch,
+    kids: kidList(getMenu()),
     readAloud: menu.readAloud !== false,
     sounds: menu.sounds !== false,
     wiseguy: !!menu.wiseguy,
@@ -548,7 +579,7 @@ function publicMenu() {
   };
   for (const k of LISTS) out[k] = (menu[k] || []).filter(i => i.available !== false && i.name && i.name.trim()).map(({ id, name, art, image }) => ({ id, name: name.trim(), art, image }));
   // One order per lunch: once she has sent one for this day, the kiosk shows it instead of the menu.
-  const o = getOrders().find(x => x.forDate === date);
+  const o = menu.lunch && getOrders().find(x => x.forDate === date);
   out.ordered = o ? { placedAt: o.placedAt, items: orderPics(o, menu, entry) } : null;
   return out;
 }
@@ -577,6 +608,18 @@ function validMenu(m) {
   for (const d of Object.keys(m.schoolLunch || {})) if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return `Bad date ${d}`;
   if (m.trickWords !== undefined && (!Array.isArray(m.trickWords) || m.trickWords.length > 200
     || m.trickWords.some(w => typeof w !== 'string' || !/^[A-Za-z'-]{1,20}$/.test(w)))) return 'Trick words must be single words (letters only)';
+  if (m.kids !== undefined) {
+    if (!Array.isArray(m.kids) || m.kids.length > 6) return 'kids must be a list of up to 6';
+    const ids = new Set([FIRST_KID]);
+    for (const k of m.kids) {
+      if (!k || typeof k.id !== 'string' || !/^[a-z0-9-]{1,20}$/.test(k.id) || ids.has(k.id)) return 'Every kid needs her own id';
+      ids.add(k.id);
+      if (typeof k.name !== 'string' || !k.name.trim() || k.name.length > 20) return 'Every kid needs a name (up to 20 letters)';
+      if (!AVATARS.includes(k.avatar)) return 'Bad avatar';
+      if (k.trickWords !== undefined && (!Array.isArray(k.trickWords) || k.trickWords.some(w => !/^[A-Z]$/.test(w)))) return 'Letters must be single capital letters';
+      if (k.math !== undefined && !['on', 'off'].includes(k.math)) return 'Bad math setting';
+    }
+  }
   if (m.challenges !== undefined && !['all', 'ends', 'off'].includes(m.challenges)) return 'Bad reading challenge setting';
   if (m.math !== undefined && !['on', 'off'].includes(m.math)) return 'Bad math setting';
   if (m.mathMax !== undefined && !MATH_MAXES.includes(m.mathMax)) return 'Highest number must be 20, 50 or 99';
@@ -587,10 +630,12 @@ function validMenu(m) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
+  // Whose data this is about (?kid=millie). An unknown kid is refused rather than counted as someone else.
+  const forKid = () => { const m = kidMenu(getMenu(), url.searchParams.get('kid')); if (!m) send(res, 404, { error: 'No such kid' }); return m; };
   try {
     if (p === '/healthz') return send(res, 200, 'ok');
 
-    if (p === '/api/menu' && req.method === 'GET') return send(res, 200, publicMenu());
+    if (p === '/api/menu' && req.method === 'GET') { const m = forKid(); return m && send(res, 200, publicMenu(m)); }
 
     // TT speaking a phrase. Only allowlisted text is ever sent to ElevenLabs.
     if (p === '/api/tts' && req.method === 'GET') {
@@ -612,7 +657,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/order' && req.method === 'POST') {
       if (rateLimited()) return send(res, 429, { error: 'Too many orders, try again later' });
       const body = await readBody(req, 64 * 1024);
-      const menu = getMenu();
+      const menu = kidMenu(getMenu());   // only the first kid orders lunch
       const pub = publicMenu();
       const find = (list, id) => id ? (menu[list] || []).find(i => i.id === id) : null;
       const order = {
@@ -652,24 +697,26 @@ const server = http.createServer(async (req, res) => {
     // Her decorated lunchbox: [{ i: sticker number, x, y: percent across/down the lunchbox, r: tilt in degrees }]
     if (p === '/api/lunchbox' && req.method === 'PUT') {
       const body = await readBody(req, 32 * 1024);
-      const L = getLearning(), max = stickersUnlocked(L, trickWords(getMenu()));
+      const km = forKid(); if (!km) return;
+      const L = getLearning(km), max = stickersUnlocked(L, trickWords(km), km);
       const num = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v) || 0));
       L.lunchbox = oneEach((Array.isArray(body.items) ? body.items : []).slice(0, 60)
         .filter(it => it && Number.isInteger(it.i) && it.i >= 0 && it.i < max))
         .map(it => ({ i: it.i, x: Math.round(num(it.x, 0, 100) * 10) / 10, y: Math.round(num(it.y, 0, 100) * 10) / 10, r: Math.round(num(it.r, -180, 180)) }));
       if (LUNCHBOX_COLORS.includes(body.color)) L.lunchboxColor = body.color;
-      writeJson(LEARN_FILE, L);
+      saveLearning(km, L);
       return send(res, 200, { ok: true, lunchbox: L.lunchbox, color: L.lunchboxColor || 'purple' });
     }
     if (p === '/api/learn' && req.method === 'POST') {
       const body = await readBody(req, 16 * 1024);
-      const menu = getMenu(), words = trickWords(menu), L = getLearning(), day = todayISO();
-      const before = starsMap(L, words), mBefore = mathStars(L), logged = [];
+      const menu = forKid(); if (!menu) return;
+      const words = trickWords(menu), L = getLearning(menu), day = todayISO(), SKILLS = mathSkills(menu);
+      const before = starsMap(L, words), mBefore = mathStars(L, menu), logged = [];
       for (const r of Array.isArray(body.results) ? body.results.slice(0, 20) : []) {
         // Every answer goes in the question log for the report card, star or not.
         const entry = report.cleanAttempt(r, day);
         if (entry) logged.push(entry);
-        if (r && MATH_SKILLS.includes(r.skill)) {
+        if (r && SKILLS.includes(r.skill)) {
           const m = mathSkill(L, r.skill), cap = mathCap(menu, r.skill), lv = Math.min(m.level, cap);
           if (entry) { entry.s = r.skill; entry.lv = lv; }
           m.seen = (m.seen || 0) + 1; m.last = day;
@@ -690,12 +737,12 @@ const server = http.createServer(async (req, res) => {
         w.seen++; w.last = day;
         if (r.firstTry === true) { w.firstTry++; if (!w.days.includes(day)) w.days.push(day); }
       }
-      writeJson(LEARN_FILE, L);
-      if (logged.length) writeJson(ATTEMPTS_FILE, getAttempts().concat(logged).slice(-report.LOG_MAX));
+      saveLearning(menu, L);
+      if (logged.length) writeJson(kidFile(menu, 'attempts.json'), getAttempts(menu).concat(logged).slice(-report.LOG_MAX));
       const stars = starsMap(L, words), math = mathPublic(L, menu);
       const gained = [...words.filter(w => stars[w] > before[w]),
-        ...MATH_SKILLS.flatMap(k => [0, 1, 2].filter(lv => math.stars[k][lv] > mBefore[k][lv]).map(lv => `math:${k}:${lv}`))];
-      return send(res, 200, { stars, math, gained, stickers: stickersUnlocked(L, words) });
+        ...SKILLS.flatMap(k => [0, 1, 2].filter(lv => math.stars[k][lv] > mBefore[k][lv]).map(lv => `math:${k}:${lv}`))];
+      return send(res, 200, { stars, math, gained, stickers: stickersUnlocked(L, words, menu) });
     }
     // Latest order for the next school day. Plain-text summary is ready for an Alexa skill or Shortcut later.
     if (p === '/api/order/next' && req.method === 'GET') {
@@ -708,8 +755,11 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin/')) {
       if (!ADMIN_PIN) return send(res, 503, { error: 'Set the ADMIN_PIN variable to use admin' });
       if (!isAdmin(req)) return send(res, 401, { error: 'Wrong PIN' });
-      if (p === '/api/admin/menu' && req.method === 'GET') return send(res, 200, { menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date, today: todayISO(), voices: VOICES, tts: !!ELEVEN_KEY(), menuSync, defaultNutrislice: DEFAULT_NUTRISLICE, defaultTrickWords: TRICK_WORDS, photoMaker: photoMakerOn(), learning: { ...learningPublic(getMenu()), detail: getLearning().words, mathDetail: getLearning().math || {}, gift: giftStickers(getLearning()) } });
-      if (p === '/api/admin/menu-sync' && req.method === 'POST') { const r = await syncSchoolMenu(); warmVoices(); return send(res, 200, { ...r, menu: getMenu(), nextDay: nextSchoolDay(getMenu()).date }); }
+      if (p === '/api/admin/menu' && req.method === 'GET') return send(res, 200, { menu: adminMenu(), nextDay: nextSchoolDay(getMenu()).date, today: todayISO(), voices: VOICES, tts: !!ELEVEN_KEY(), menuSync, defaultNutrislice: DEFAULT_NUTRISLICE, defaultTrickWords: TRICK_WORDS, photoMaker: photoMakerOn(), learning: Object.fromEntries([FIRST_KID, ...moreKids(getMenu()).map(k => k.id)].map(id => {
+        const m = kidMenu(getMenu(), id), L = getLearning(m);
+        return [id, { ...learningPublic(m), detail: L.words, mathDetail: L.math || {}, gift: giftStickers(L), level: m.level, defaultWords: trickWords({ ...m, trickWords: null }) }];
+      })) });
+      if (p === '/api/admin/menu-sync' && req.method === 'POST') { const r = await syncSchoolMenu(); warmVoices(); return send(res, 200, { ...r, menu: adminMenu(), nextDay: nextSchoolDay(getMenu()).date }); }
       if (p === '/api/admin/menu' && req.method === 'PUT') {
         const m = await readBody(req);
         const err = validMenu(m);
@@ -724,14 +774,15 @@ const server = http.createServer(async (req, res) => {
       }
       // Report card: the whole question log plus the star detail, for the admin charts.
       if (p === '/api/admin/report' && req.method === 'GET') {
-        const m = getMenu(), L = getLearning();
-        return send(res, 200, { attempts: getAttempts(), today: todayISO(), kidName: m.kidName || 'Maddie', trickWords: trickWords(m),
-          words: L.words, math: L.math || {}, games: report.GAMES, levels: report.MATH_LEVELS, mathOn: mathOn(m), challenges: m.challenges || 'all' });
+        const m = forKid(); if (!m) return;
+        const L = getLearning(m);
+        return send(res, 200, { attempts: getAttempts(m), today: todayISO(), kidId: m.kidId, kidName: m.kidName, level: m.level, skills: mathSkills(m), trickWords: trickWords(m),
+          words: L.words, math: L.math || {}, games: report.GAMES, levels: m.level === 'prek' ? report.PREK_LEVELS : report.MATH_LEVELS, mathOn: mathOn(m), challenges: m.challenges || 'all' });
       }
       // What the order email looks like right now (her latest order, or a sample).
       if (p === '/api/admin/email-preview' && req.method === 'GET') {
-        const m = getMenu(), last = getOrders().slice(-1)[0] || { forDate: nextSchoolDay(m).date, main: 'Turkey Sandwich', fruit: 'Apple Slices', treat: 'Cookies', snack: 'Goldfish' };
-        return send(res, 200, orderEmail(m.kidName || 'Maddie', last, m).html, { 'Content-Type': 'text/html; charset=utf-8' });
+        const m = kidMenu(getMenu()), last = getOrders().slice(-1)[0] || { forDate: nextSchoolDay(m).date, main: 'Turkey Sandwich', fruit: 'Apple Slices', treat: 'Cookies', snack: 'Goldfish' };
+        return send(res, 200, orderEmail(m.kidName, last, m).html, { 'Content-Type': 'text/html; charset=utf-8' });
       }
       if (p === '/api/admin/orders' && req.method === 'GET') return send(res, 200, getOrders().slice().reverse());
       // Clear the order for the next school day so she can pick again (the kiosk unlocks on its next refresh).
@@ -752,8 +803,9 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/admin/gift-stickers' && req.method === 'POST') {
         const { count } = await readBody(req, 1024);
         if (!Number.isInteger(count) || count < 0 || count > 40) return send(res, 400, { error: 'Pick a number from 0 to 40' });
-        const L = getLearning(); L.bonusStickers = count; writeJson(LEARN_FILE, L);
-        return send(res, 200, { gift: count, stickers: stickersUnlocked(L, trickWords(getMenu())) });
+        const m = forKid(); if (!m) return;
+        const L = getLearning(m); L.bonusStickers = count; saveLearning(m, L);
+        return send(res, 200, { gift: count, stickers: stickersUnlocked(L, trickWords(m), m) });
       }
       if (p === '/api/admin/make-photo' && req.method === 'POST') {
         const { name } = await readBody(req, 4 * 1024);
@@ -762,9 +814,9 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === '/api/admin/test-notify' && req.method === 'POST') {
         // Uses her latest order (or a sample one) so the test looks like the real email.
-        const m = getMenu(), last = getOrders().slice(-1)[0] || { forDate: nextSchoolDay(m).date, main: 'Turkey Sandwich', fruit: 'Apple Slices', treat: 'Cookies', snack: 'Goldfish' };
+        const m = kidMenu(getMenu()), last = getOrders().slice(-1)[0] || { forDate: nextSchoolDay(m).date, main: 'Turkey Sandwich', fruit: 'Apple Slices', treat: 'Cookies', snack: 'Goldfish' };
         let mail = null;
-        try { mail = orderEmail(m.kidName || 'Maddie', last, m); } catch (e) { console.error('Test email build failed:', e.message); }
+        try { mail = orderEmail(m.kidName, last, m); } catch (e) { console.error('Test email build failed:', e.message); }
         const results = await notify('Lunch Picker test', 'Test message from the lunch picker. If you see this, notifications work.', mail && mail.html);
         return send(res, 200, { results });
       }

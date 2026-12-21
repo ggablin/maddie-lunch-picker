@@ -19,6 +19,14 @@
       background: repeating-linear-gradient(0deg, #f89aab1c 0 10px, transparent 10px 20px), repeating-linear-gradient(90deg, #f89aab1c 0 10px, transparent 10px 20px), var(--bg); background-attachment: fixed; }
     header { position: sticky; top: 0; z-index: 10; background: rgba(255, 246, 231, .94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
     .top { max-width: 980px; margin: 0 auto; padding: 10px 16px 4px; display: flex; gap: 10px; align-items: center; }
+    .kidbar { margin: 0 0 14px; }
+    .kidbar .seg button { font: 600 16px/1 var(--fun); min-height: 42px; padding: 8px 18px; }
+    .kid-row { display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--hair); }
+    .kid-row:first-child { border-top: 0; }
+    .kid-row img { width: 56px; height: 64px; object-fit: contain; }
+    .kid-row small { display: block; color: var(--muted); font-size: 13px; margin-top: 3px; }
+    .today-kid + .today-kid { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; }
+    .today-kid h4 { font: 600 16px/1.2 var(--fun); margin: 0; color: var(--brown); }
     .top h1 { font: 700 21px/1.1 var(--fun); color: var(--brown); margin: 0 auto 0 0; display: flex; align-items: center; gap: 10px; }
     .top h1 img { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px #7a40252e; object-fit: cover; }
     nav.tabs { max-width: 980px; margin: 0 auto; padding: 0 10px; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
@@ -28,7 +36,7 @@
     nav.tabs a.on { color: var(--brown); border-bottom-color: var(--accent); }
     nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 8px; }
     main { max-width: 980px; margin: 0 auto; padding: 18px 16px 90px; }
-    .panel[hidden] { display: none; }
+    [hidden] { display: none !important; }
     .panel-head { margin: 4px 2px 14px; }
     .panel-head h2 { font: 700 24px/1.15 var(--fun); color: var(--brown); margin: 0 0 4px; }
     .panel-head p { margin: 0; color: var(--muted); font-size: 15px; }
@@ -248,15 +256,17 @@
       <!-- ===== Report card ===== -->
       <div class="panel" id="panel-report" hidden>
         <div class="panel-head"><h2>Report card</h2><p>Every reading and math question she has answered on the kiosk.</p></div>
+        <div class="kidbar"></div>
         <div id="report"><p class="hint">Loading...</p></div>
       </div>
 
       <!-- ===== Words & math ===== -->
       <div class="panel" id="panel-learning" hidden>
         <div class="panel-head"><h2>Words &amp; math</h2><p>What the games ask about and how she earns stars and stickers.</p></div>
+        <div class="kidbar"></div>
         <section>
           <h3>Reading</h3>
-          <div class="settings">
+          <div class="settings" data-level="k">
             <label>Reading challenges <select id="challenges">
               <option value="all">After every part of the menu</option>
               <option value="ends">Just at the start and the end</option>
@@ -264,11 +274,11 @@
             </select></label>
           </div>
           <p class="hint" id="wod"></p>
-          <label>Trick words (from her class list; separate with spaces or commas)
+          <label><span id="words-label">Trick words (from her class list; separate with spaces or commas)</span>
             <textarea id="trickWords" spellcheck="false" autocapitalize="off"></textarea></label>
           <button id="trick-reset" class="ghost">Use the kindergarten list</button>
-          <p class="hint">A word earns a star each night she reads it right on the first try, up to 3 stars.</p>
-          <div class="table-wrap"><table><thead><tr><th>Word</th><th>Stars</th><th>Right first try</th><th>Last seen</th></tr></thead><tbody id="progress"></tbody></table></div>
+          <p class="hint" id="words-hint"></p>
+          <div class="table-wrap"><table><thead><tr><th id="words-th">Word</th><th>Stars</th><th>Right first try</th><th>Last seen</th></tr></thead><tbody id="progress"></tbody></table></div>
         </section>
         <section>
           <h3>Math</h3>
@@ -277,7 +287,7 @@
               <option value="on">On (after fruit, treat and snack)</option>
               <option value="off">Off (reading only)</option>
             </select></label>
-            <label>Highest number in the number train <select id="mathMax">
+            <label data-level="k">Highest number in the number train <select id="mathMax">
               <option value="20">20</option><option value="50">50</option><option value="99">99</option>
             </select></label>
           </div>
@@ -299,9 +309,13 @@
       <div class="panel" id="panel-settings" hidden>
         <div class="panel-head"><h2>Settings</h2></div>
         <section>
+          <h3>Kids</h3>
+          <p class="hint">With more than one kid switched on, the kiosk opens on "Who's playing?" and goes back to it after 5 minutes with no taps. Each kid's stars, stickers and report card are kept separate.</p>
+          <div id="kids"></div>
+        </section>
+        <section>
           <h3>Kiosk</h3>
           <div class="settings">
-            <label>Name <input type="text" id="kidName"></label>
             <label class="chk"><span class="switch"><input type="checkbox" id="readAloud"><span></span></span> Read words aloud</label>
             <label class="chk"><span class="switch"><input type="checkbox" id="sounds"><span></span></span> Tap sounds</label>
           </div>
