@@ -3,6 +3,7 @@
 (function () {
   const app = document.getElementById('app');
   let menu = null;
+  let kidId = null;       // whose profile is open; null = the first kid, or the picker is showing
   let pick = {};          // { buying, main, fruit, treat, snack } holding item objects
   let stack = [];         // screen history for the back button
   let current = null;
@@ -481,13 +482,14 @@
   }
   // Send results, celebrate any new star, then move on once TT is done talking.
   async function finish(results, next) {
-    const screen = screenGen;
+    const screen = screenGen, menu0 = menu;
     let gained = [], newSticker = false;
     if (results.length) {
       try {
-        const r = await fetch('api/learn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ results }) });
+        const r = await fetch(forKid('api/learn'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ results }) });
         if (r.ok) {
           const j = await r.json(); gained = j.gained || [];
+          if (menu !== menu0) return;   // someone else has the iPad now
           if (j.stars) menu.learning.stars = j.stars;
           if (j.math) menu.learning.math = j.math;
           if (j.stickers > (menu.learning.stickers || 1)) {
@@ -504,7 +506,7 @@
     afterSpeech(() => {
       sfx.win(); starBurst(); ttDo('jump');
       // Third star on a word unlocks a sticker for her lunchbox.
-      const s = line(newSticker === 'sparkly' ? 'stickerSparkly' : newSticker ? 'stickerNew' : gained.every(g => g.startsWith('math:')) ? 'mathStar' : 'newStar'); say(s); ttSay(s);
+      const s = line(newSticker === 'sparkly' ? 'stickerSparkly' : newSticker ? 'stickerNew' : prek() ? 'pkStar' : gained.every(g => g.startsWith('math:')) ? 'mathStar' : 'newStar'); say(s); ttSay(s);
       if (newSticker === 'sparkly') { confetti(); sfx.win(); }
       afterSpeech(next, 1500);
     }, 400);
@@ -512,9 +514,10 @@
   // Shared tap handling for "find the right tile" games. These tiles are deliberately not read-along
   // (no data-read): TT says the answer, so lighting it up would give it away.
   // game/q go to the parents' report card with the answer and any wrong taps.
-  function quiz({ target, isRight, trick, next, reveal, game, q }) {
+  // ask: what TT repeats after a miss. cheer: what he says when she finds it. skill: a math skill to credit.
+  function quiz({ target, isRight, trick, skill, next, reveal, game, q, ask = target, cheer = target, yay: yayKey = 'right' }) {
     let misses = 0, over = false;
-    const wrong = [], tileLabel = el => (el.querySelector(':scope > span:not(.tile-pic)') || el).textContent.trim();
+    const wrong = [], tileLabel = el => el.dataset.label || (el.querySelector(':scope > span:not(.tile-pic)') || el).textContent.trim();
     const tiles = [...app.querySelectorAll('.tile')];
     tiles.forEach(el => el.onclick = () => {
       if (over) return;
@@ -522,20 +525,20 @@
         over = true;
         el.classList.add('right');
         // Only highlight the answer once she finds it.
-        el.dataset.read = target;
-        const label = el.querySelector(':scope > span:not(.tile-pic)') || el;
-        label.innerHTML = wordsHTML(target);
+        el.dataset.read = cheer;
+        const label = el.querySelector(':scope > span:not(.tile-pic)') || (el.dataset.label ? null : el);
+        if (label) label.innerHTML = wordsHTML(target);
         sfx.yes(); ttDo('jump');
         tiles.forEach(t => t !== el && t.classList.add('dim'));
-        const yay = line('right');
-        say([target, yay]); later(() => ttSay(yay), 400);
-        finish([{ word: trick || undefined, firstTry: misses === 0, game, q, answer: target, wrong }], next);
+        const yay = line(yayKey);
+        say([cheer, yay]); later(() => ttSay(yay), 400);
+        finish([{ word: trick || undefined, skill, firstTry: misses === 0, game, q, answer: target, wrong }], next);
       } else {
         misses++; sfx.no(); ttDo('encourage');
         if (!wrong.includes(tileLabel(el))) wrong.push(tileLabel(el));
         el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
         const again = line('tryAgain');
-        say([again, target]); ttSay(again);
+        say([].concat(again, ask)); ttSay(again);
         if (misses >= 2) {
           const good = tiles.find(t => isRight(t.dataset.v));
           if (good) { good.classList.add('hint'); if (reveal) reveal(good); }
@@ -775,6 +778,7 @@
 
   Object.assign(CH, {
     count(ctx, next) {
+      if (prek()) return prekCount(ctx, next);
       const lv = mathLevel('count');
       const food = mathFood(ctx);
       let n;
@@ -873,10 +877,11 @@
 
   const NUM_GAMES = [['count', 'Counting', ['1-10', 'Mixed up', '11-20']], ['next', 'Number train', ['To 20', 'To 50', 'To 99']],
     ['add', 'Adding', ['To 5', 'To 10', 'Count on']], ['sub', 'TT eats', ['From 5', 'From 10', '7 - 3']]];
+  const PREK_GAMES = [['count', 'Counting', ['1-3', '1-5', '1-10']], ['shape', 'Shapes', ['Colors', 'Shapes', 'Both']], ['more', 'More', ['Easy', 'To 6', 'Close']]];
   function numBook() {
     const m = learn().math;
     if (!m || !m.on) return '';
-    return `<div class="numbook">${NUM_GAMES.map(([k, name, lvs]) => `<div class="nb"><span class="nb-name">${name}</span><div class="nb-levels">${lvs.map((lab, lv) =>
+    return `<div class="numbook">${(prek() ? PREK_GAMES : NUM_GAMES).map(([k, name, lvs]) => `<div class="nb"><span class="nb-name">${name}</span><div class="nb-levels">${lvs.map((lab, lv) =>
       k === 'next' && lv > [20, 50, 99].indexOf(m.max) ? '' : `<div class="nb-lv${(m.levels || {})[k] === lv ? ' now' : ''}"><span class="wb-stars">${[0, 1, 2].map(i => `<span class="${i < ((m.stars || {})[k] || [])[lv] ? 'on' : ''}">${ICON.star}</span>`).join('')}</span>${lab}</div>`).join('')}</div></div>`).join('')}</div>`;
   }
 
@@ -888,17 +893,23 @@
     const lr = learn();
     let picks = [...new Set((lr.lunchbox || []).map(it => it.i))];
     if (!picks.length) picks = Array.from({ length: Math.min(lr.stickers || 1, STICKERS.length) }, (_, i) => i);
-    const slots = DECO_SLOTS.slice(0, Math.min(innerWidth < 600 ? 4 : 8, picks.length));
+    const slots = DECO_SLOTS.slice(0, Math.min(innerWidth < 600 ? 4 : 8, picks.length)).filter((_, i) => !(i === 1 && manyKids()));   // the switch button sits there
     // Repeat her stickers to fill the spots when she has only a few, but don't put the same one next to itself.
     return `<div class="deco" aria-hidden="true">${slots.map(([x, y, r], k) =>
       `<div class="deco-stk" style="left:${x}%;top:${y}%;--r:${r}deg;--d:${(k * 0.7) % 3}s">${stickerSVG(picks[k % picks.length])}</div>`).join('')}</div>`;
   }
 
+  // Who is playing: the avatars, and a corner button on the home screens to hand the iPad over.
+  const avatarImg = (cls = 'maddie') => `<img class="${cls}" src="${esc(menu.avatar || 'maddie')}.svg" width="260" height="330" alt="${esc(menu.kidName)} waving and dancing" draggable="false">`;
+  const manyKids = () => (menu && menu.kids || []).length > 1;
+  const switchBtn = () => (manyKids() ? `<button class="who-switch" id="switch" aria-label="Someone else's turn"><span class="faces">${menu.kids.map(k => `<span class="face${k.id === menu.kidId ? ' me' : ''}"><img src="${esc(k.avatar)}.svg" alt="" draggable="false"></span>`).join('')}</span></button>` : '');
+  const prek = () => menu.level === 'prek';
+
   // "My words" and "My lunchbox" buttons on the home screens.
   function pillsHTML(lr) {
     if (!lr.words.length || lr.challenges === 'off') return '';
     const starCount = lr.words.reduce((n, w) => n + ((lr.stars || {})[w] || 0), 0);
-    return `<div class="pills"><button class="pill" id="mywords">${ICON.star}<span>My words</span><b>${starCount}</b></button>
+    return `<div class="pills"><button class="pill" id="mywords">${ICON.star}<span>${prek() ? 'My letters' : 'My words'}</span><b>${starCount}</b></button>
       <button class="pill" id="mylunchbox"><span class="pill-box">${lunchboxHTML(lr.lunchbox || [], 'tiny', lr.lunchboxColor)}</span><span>My lunchbox</span><b>${lr.stickers || 1}</b></button></div>`;
   }
   function wireHome() {
@@ -907,6 +918,11 @@
     const mlb = document.getElementById('mylunchbox');
     if (mlb) mlb.onclick = () => { sfx.tap(); go('lunchbox'); };
     ttEl().onclick = () => { ttDo('jump'); ttSay(rand(L().giggle), { speak: true }); };
+    const sw = document.getElementById('switch');
+    if (sw) sw.onclick = () => { sfx.back(); start(); };
+    parentDoor();
+  }
+  function parentDoor() {
     // Parent door: press and hold the sign for 2 seconds to open the menu editor (not in the public demo).
     const sign = document.getElementById('sign');
     let hold;
@@ -917,6 +933,7 @@
   // Lunch is already ordered, so a round is just three games for stars: a reading game, then
   // a number game (or matching), then a sentence or matching game, using foods from her menu.
   function playRound() {
+    if (prek()) return prekRound();
     const before = { gained: ch.gained, stickers: ch.stickers }, first = !ch.done.has('start');
     ch.done.add('start');
     const sections = [first ? 'start' : 'school', mathOn() ? 'fruit' : 'main', mathOn() ? 'main' : 'snack'];
@@ -937,11 +954,156 @@
     step(0);
   }
 
+  // ---------- preschool games (level 'prek') ----------
+  // Nothing here needs reading: TT asks, and every answer is a big tap.
+  //   letter - find the letter TT names (her own name's letters first)
+  //   pic    - find the food TT names among pictures; its word appears once she finds it
+  //   count  - tap each picture and TT counts along, then find that number
+  //   shape  - find a color, then a shape, then a colored shape
+  //   more   - which group has more
+  const LOOKALIKE = ['MNW', 'EFL', 'IJL', 'OQCGD', 'BPR', 'VUY', 'KX', 'SZ', 'TI', 'AH'];
+  const alike = (a, b) => LOOKALIKE.some(g => g.includes(a) && g.includes(b));
+  // She works on six letters at a time; a new one joins when one reaches 3 stars. Now and then an old one comes back.
+  function pickLetter() {
+    const lr = learn(), st = lr.stars || {};
+    const learning = lr.words.filter(w => (st[w] || 0) < 3).slice(0, 6), known = lr.words.filter(w => (st[w] || 0) >= 3);
+    if (!ch.used.size && learning.includes(lr.wordOfDay)) return lr.wordOfDay;
+    const fresh = learning.filter(w => !ch.used.has(w));
+    if (known.length && (!learning.length || Math.random() < 0.2)) return rand(known);
+    return rand(fresh.length ? fresh : learning);
+  }
+  const shapeSVG = (shape, fill) => {
+    const el = { circle: '<circle cx="50" cy="50" r="40"/>', square: '<rect x="13" y="13" width="74" height="74" rx="5"/>', triangle: '<path d="M50 10 92 86H8z"/>',
+      star: '<path d="M50 6 63 37 96 40 71 62 79 95 50 77 21 95 29 62 4 40 37 37z"/>', heart: '<path d="M50 90C8 60 4 38 12 25 22 10 42 12 50 28 58 12 78 10 88 25 96 38 92 60 50 90z"/>' }[shape];
+    return `<svg viewBox="0 0 100 100" fill="${fill}" stroke="#3d2b1f" stroke-width="3.5" stroke-linejoin="round" aria-hidden="true">${el}</svg>`;
+  };
+  Object.assign(CH, {
+    letter(ctx, next) {
+      const target = pickLetter();
+      ch.used.add(target);
+      const opts = shuffle([target, ...shuffle(TTLINES.LETTERS.filter(l => l !== target && !alike(l, target))).slice(0, 2)]);
+      const ask = TTLINES.letterQ(target);
+      chFrame('Find the letter!', ask, `<div class="tiles n3 pk">${opts.map((l, i) => `<button class="tile" style="--i:${i}" data-v="${l}">${l}</button>`).join('')}</div>`);
+      quiz({ target, isRight: v => v === target, trick: target, next, game: 'letter', q: `Find the letter ${target}`, ask, cheer: TTLINES.letterIs(target), yay: 'pkRight' });
+    },
+    pic(ctx, next) {
+      const items = shuffle(ctx.items).slice(0, 3), target = rand(items);
+      chFrame('Find the food!', [line('pkFood'), target.name], `<div class="tiles n3 pk pics">${items.map((it, i) => `<button class="tile" style="--i:${i}" data-v="${esc(it.id)}" data-label="${esc(it.name)}" aria-label="picture ${i + 1}">
+          <span class="tile-pic">${artFor(it)}</span><span></span></button>`).join('')}</div>`);
+      quiz({ target: target.name, isRight: v => v === target.id, next, game: 'pic', q: `Find the ${target.name} (pictures)`, yay: 'pkRight' });
+    },
+    shape(ctx, next) {
+      const lv = mathLevel('shape'), C = Object.keys(TTLINES.COLORS), S = TTLINES.SHAPES;
+      let opts, name;
+      do {
+        const c = shuffle(C), s = shuffle(S);
+        opts = lv === 0 ? [0, 1, 2].map(i => ({ c: c[i], s: s[0] }))
+          : lv === 1 ? [0, 1, 2].map(i => ({ c: c[0], s: s[i] }))
+          : [{ c: c[0], s: s[0] }, { c: c[0], s: s[1] }, { c: c[1], s: s[0] }];   // the wrong ones each match on one thing
+        name = lv === 0 ? opts[0].c : lv === 1 ? opts[0].s : `${opts[0].c} ${opts[0].s}`;
+        // Red, orange and yellow sit close together, so they never share a screen.
+      } while (name === ch.lastShape || opts.filter(o => ['red', 'orange', 'yellow'].includes(o.c)).map(o => o.c).filter((c, i, a) => a.indexOf(c) === i).length > 1);
+      ch.lastShape = name;
+      const right = opts[0], ask = TTLINES.findQ(lv === 0 ? name + ' one' : name);
+      chFrame(lv === 0 ? 'Find the color!' : 'Find the shape!', ask, `<div class="tiles n3 pk pics">${shuffle(opts).map((o, i) => `<button class="tile" style="--i:${i}" data-v="${o.c}-${o.s}" data-label="${lv === 0 ? o.c : lv === 1 ? o.s : `${o.c} ${o.s}`}" aria-label="picture ${i + 1}">
+          <span class="tile-pic">${shapeSVG(o.s, TTLINES.COLORS[o.c])}</span><span></span></button>`).join('')}</div>`, 'Math');
+      quiz({ target: name, isRight: v => v === `${right.c}-${right.s}`, skill: 'shape', next, game: 'shape', q: ask, ask, cheer: TTLINES.thatIs(name), yay: 'pkRight' });
+    },
+    more(ctx, next) {
+      const lv = mathLevel('more'), food = mathFood(ctx), max = [6, 6, TTLINES.MORE_MAX][lv];
+      let big, few;
+      do {
+        big = rint(lv === 2 ? 3 : 4, max);
+        few = lv === 0 ? rint(1, big - 3) : lv === 1 ? big - rint(2, 3) : big - rint(1, 2);
+      } while (few < 1 || ch.lastMore === `${big}/${few}`);
+      ch.lastMore = `${big}/${few}`;
+      const ask = line('pkMore');
+      chFrame('Which has more?', ask, `<div class="tiles n2 pk groups">${shuffle([big, few]).map((n, i) => `<button class="tile" style="--i:${i}" data-v="${n}" data-label="${n}" aria-label="group ${i + 1}">${picGroup(food, n)}</button>`).join('')}</div>`, 'Math');
+      quiz({ target: String(big), isRight: v => +v === big, skill: 'more', next, game: 'more', q: `Which has more, ${Math.min(big, few)} or ${Math.max(big, few)}?`, ask, cheer: TTLINES.moreIs(big, few), yay: 'pkRight' });
+    },
+  });
+  // Counting for a 3-year-old: TT says each number as she taps, then she finds that number.
+  function prekCount(ctx, next) {
+    const food = mathFood(ctx), max = [3, 5, 10][mathLevel('count')];
+    let n;
+    do { n = rint([1, 2, 4][mathLevel('count')], max); } while (n === lastNum.count);
+    lastNum.count = n;
+    chFrame('Count them!', line('pkCount'), `<div class="cnt-field pk-count" style="--c:${Math.min(5, n)}">${Array.from({ length: n }, (_, i) => `<button class="cnt" data-i="${i}" aria-label="count"><span class="art">${countArt(food)}</span><b></b></button>`).join('')}</div>
+      <div class="num-row"><span class="num-eq"><span class="num-slot"></span></span><div class="tiles num-tiles"></div></div>`, 'Math');
+    const ask = TTLINES.numberQ(n);
+    prefetch([...Array.from({ length: n }, (_, i) => String(i + 1)), ask]);
+    let counted = 0;
+    app.querySelectorAll('.cnt[data-i]').forEach(el => el.onclick = () => {
+      if (el.classList.contains('on')) return;
+      counted++; el.classList.add('on'); el.querySelector('b').textContent = counted; sfx.tap();
+      say(counted === n ? [String(counted), ask] : String(counted));
+    });
+    numAnswer({ answer: n, opts: numOpts(n, nearMiss(n, 1, Math.max(3, max))), slot: app.querySelector('.num-slot'), skill: 'count', next, q: `Count the ${food.name}: ${n}` });
+  }
+  // A round is three games: a letter, a number or shape game, then a food picture or another number game.
+  function prekRound() {
+    const before = { gained: ch.gained, stickers: ch.stickers };
+    const lists = ['mains', 'fruits', 'treats', 'snacks'].map(k => menu[k] || []).filter(l => l.length >= 3);
+    const played = ch.mathPlayed = ch.mathPlayed || new Set();
+    const math = mathOn() ? shuffle(['count', 'shape', 'more']).sort((a, b) => played.has(a) - played.has(b)) : ['letter', 'letter'];
+    const games = ['letter', math[0], lists.length && Math.random() < 0.6 ? 'pic' : math[1]].filter(g => lists.length || !['pic', 'count', 'more'].includes(g));
+    const step = k => {
+      if (k >= games.length) return SCREENS.played(before);
+      const items = lists.length ? rand(lists) : [];
+      if (mathOn() && games[k] !== 'letter' && games[k] !== 'pic') { if (played.size >= 3) played.clear(); played.add(games[k]); }
+      current = 'welcome';
+      CH[games[k]]({ section: 'play', items, picked: null }, () => step(k + 1));
+    };
+    step(0);
+  }
+
   // ---------- screens ----------
   const SCREENS = {
+    // Shown first when there is more than one kid, and whenever the iPad has been put down for a while.
+    who() {
+      editing = false; savedSnack = null; pick = {}; stack = []; current = 'who';
+      frame({
+        title: '', back: false, hear: false, speak: line('whoQ'),
+        body: `<div class="who"><div class="sign" id="sign"><h2>Who's playing?</h2></div>
+          <div class="who-row">${menu.kids.map((k, i) => `<button class="who-card" data-kid="${esc(k.id)}" style="--i:${i}"><img src="${esc(k.avatar)}.svg" width="260" height="330" alt="" draggable="false"><span>${esc(k.name)}</span></button>`).join('')}</div></div>`,
+      });
+      parentDoor();
+      let chosen = false;
+      app.querySelectorAll('.who-card').forEach(el => el.onclick = async () => {
+        if (chosen) return; chosen = true;
+        sfx.yes(); el.classList.add('picked');
+        const screen = screenGen;
+        try {
+          const m = await loadMenu(el.dataset.kid);
+          if (screen !== screenGen) return;
+          kidId = el.dataset.kid; menu = m;
+          warmClips(); SCREENS.welcome();
+        } catch (e) { if (screen === screenGen) start(); }
+      });
+    },
+
+    // Home for a kid who doesn't order lunch: just the games.
+    playHome() {
+      const tint = Object.values(TTLINES.COLORS);
+      frame({
+        title: '', back: false, corner: false, hear: false,
+        speak: [line('hello'), line('letsPlay')],
+        body: `${stickerDeco()}${switchBtn()}<div class="welcome play-home">
+            <div class="sign" id="sign"><span class="book-title">${esc(menu.kidName)}’s Sticker Book</span><h2>Hi ${esc(menu.kidName)}!</h2><p>Let's play!</p></div>
+            ${ttHTML('tt-hero wave', esc(line('helloBubble')))}
+            <div class="parade name-tiles" aria-hidden="true">${menu.kidName.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 9).split('').map((l, i) => `<b style="--t:${tint[i % tint.length]}">${l}</b>`).join('')}</div>
+            <div class="go"><button class="big pulse" id="play">${ICON.star} Play!</button>${pillsHTML(learn())}</div>
+          </div>`,
+      });
+      const play = document.getElementById('play');
+      play.onclick = () => { if (play.disabled) return; play.disabled = true; sfx.yes(); playRound(); };
+      wireHome();
+    },
+
     welcome() {
       editing = false; savedSnack = null; pick = {}; stack = ['welcome']; current = 'welcome';
       ch = { done: new Set(), used: new Set(), last: null, gained: 0, stickers: 0 };
+      if (menu.lunch === false) return SCREENS.playHome();
       if (menu.ordered) return SCREENS.allSet();
       const lr = learn();
       const when = menu.forLabel;
@@ -949,7 +1111,7 @@
       frame({
         title: '', back: false, corner: false, hear: false,
         speak: [line('hello'), line('letsPick')],
-        body: `${stickerDeco()}<div class="welcome">
+        body: `${stickerDeco()}${switchBtn()}<div class="welcome">
             <div class="sign" id="sign"><span class="book-title">${esc(menu.kidName)}’s Sticker Book</span><h2>Hi ${esc(menu.kidName)}!</h2><p>Let's pick your lunch for ${esc(when)}!</p></div>
             ${ttHTML('tt-hero wave', esc(unlocked ? line('helloBubble') : (menu.wiseguy ? 'Ay, tap me!' : 'Tap me!')))}
             <div class="parade">${parade}</div>
@@ -979,7 +1141,7 @@
       frame({
         title: '', back: false, corner: false, hear: false,
         speak: [line('allSet'), canPlay ? line('playQ') : line('doneBye')],
-        body: `${stickerDeco()}<div class="welcome all-set">
+        body: `${stickerDeco()}${switchBtn()}<div class="welcome all-set">
             <div class="sign" id="sign"><span class="book-title">${esc(menu.kidName)}’s Sticker Book</span><h2>All set, ${esc(menu.kidName)}!</h2><p>Your lunch for ${esc(menu.forLabel)} is packed.</p></div>
             ${ttHTML('tt-hero wave', esc(line('allSetBubble')))}
             <div class="parade packed">${menu.ordered.items.map(it => `<span>${artFor(it)}</span>`).join('')}</div>
@@ -1017,7 +1179,7 @@
             ${stars ? `<div class="got-stars">${ICON.star}<span>+${stars} new ${stars === 1 ? 'star' : 'stars'}!</span></div>` : ''}
           </div>
           <div class="done-go"><button class="big pulse" id="more">${ICON.star} Play again</button><button class="link" id="home">All done</button></div>
-          <div class="buddies"><img class="maddie" src="maddie.svg" width="260" height="330" alt="Maddie waving and dancing" draggable="false">
+          <div class="buddies">${avatarImg()}
           ${ttHTML('dance', esc(line('doneBubble')))}<span class="friend-heart">${ICON.heart}</span></div>
         </div>`,
       });
@@ -1146,7 +1308,7 @@
             }),
           });
           if (screen !== screenGen) return;
-          if (r.status === 409 || r.status === 423) return start();   // an old day's menu, or lunch was already ordered
+          if (r.status === 409 || r.status === 423) return refresh();   // an old day's menu, or lunch was already ordered
           if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.status);
           await new Promise(resolve => setTimeout(resolve, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 350));
           if (screen !== screenGen) return;
@@ -1180,7 +1342,7 @@
             ${ch.gained ? `<div class="got-stars">${ICON.star}<span>+${ch.gained} new ${ch.gained === 1 ? 'star' : 'stars'} tonight!</span></div>` : ''}
           </div>
           <div class="done-go"><button class="big" id="home">All done</button></div>
-          <div class="buddies"><img class="maddie" src="maddie.svg" width="260" height="330" alt="Maddie waving and dancing" draggable="false">
+          <div class="buddies">${avatarImg()}
           ${ttHTML('dance', esc(line('doneBubble')))}<span class="friend-heart">${ICON.heart}</span></div>
         </div>`,
       });
@@ -1200,7 +1362,7 @@
             <div class="lb-stage">${lunchboxHTML(items, 'lb-big', color)}</div>
             <div class="lb-side">
               <div class="lb-colors">${Object.keys(LUNCHBOX_COLORS).map(c => `<button class="swatch${c === color ? ' on' : ''}" data-c="${c}" style="--c:${LUNCHBOX_COLORS[c][0]}" aria-label="${c}"></button>`).join('')}</div>
-              <p class="lb-hint">${have >= STICKERS.length ? 'You have every sticker!' : `Get 3 stars on a word${mathOn() ? ' or a number game' : ''} for a new sticker!${toNext < 99 ? ` <b>${toNext} more ${toNext === 1 ? 'star' : 'stars'}</b> to go.` : ''}`}</p>
+              <p class="lb-hint">${have >= STICKERS.length ? 'You have every sticker!' : `Get 3 stars on a ${prek() ? 'letter' : 'word'}${mathOn() ? ' or a number game' : ''} for a new sticker!${toNext < 99 ? ` <b>${toNext} more ${toNext === 1 ? 'star' : 'stars'}</b> to go.` : ''}`}</p>
               <div class="lb-tray">${STICKERS.map((s, i) => i < have
                 ? `<button class="tray-stk${items.some(it => it.i === i) ? ' used' : ''}" data-i="${i}" aria-label="sticker">${stickerSVG(i)}</button>`
                 : `<div class="tray-stk locked${isSparkly(i) ? ' secret' : ''}" aria-hidden="true">${stickerSVG(i)}${isSparkly(i) ? twinkleSVG : ''}</div>`).join('')}</div>
@@ -1212,7 +1374,8 @@
       const save = () => {
         menu.learning.lunchbox = items; menu.learning.lunchboxColor = color;
         clearTimeout(saveT);
-        saveT = setTimeout(() => fetch('api/lunchbox', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items, color }) }).catch(() => {}), 500);
+        const url = forKid('api/lunchbox');   // fixed now, in case the iPad changes hands before it saves
+        saveT = setTimeout(() => fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items, color }) }).catch(() => {}), 500);
       };
       const draw = () => {
         box.querySelectorAll('.lb-stk').forEach(n => n.remove());
@@ -1301,13 +1464,13 @@
     words(dir) {
       const lr = learn(), st = lr.stars || {};
       frame({
-        title: 'My words', speak: line('myWords'), dir, nudge: false,
+        title: prek() ? 'My letters' : 'My words', speak: line(prek() ? 'myLetters' : 'myWords'), dir, nudge: false,
         body: `<div class="wordbook">${lr.words.map((w, i) => `<button class="wb${(st[w] || 0) >= 3 ? ' gold' : ''}" style="--i:${i}" data-w="${esc(w)}">
             ${readable(w, 'span', 'wb-word')}<span class="wb-stars">${[0, 1, 2].map(k => `<span class="${k < (st[w] || 0) ? 'on' : ''}">${ICON.star}</span>`).join('')}</span></button>`).join('')}</div>${numBook()}`,
       });
-      prefetch(lr.words);
+      if (!prek()) prefetch(lr.words);
       app.querySelectorAll('.wb').forEach(el => el.onclick = () => {
-        sfx.tap(); say(el.dataset.w);
+        sfx.tap(); say(prek() ? TTLINES.letterIs(el.dataset.w) : el.dataset.w);
         el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
       });
     },
@@ -1340,13 +1503,24 @@
 
   // ---------- boot ----------
   // Reload the menu each time we return to the welcome screen so admin edits show up.
-  const loadMenu = async () => { const r = await fetch('api/menu', { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return r.json(); };
-  async function start() {
+  const forKid = path => path + (menu && menu.kidId ? '?kid=' + encodeURIComponent(menu.kidId) : '');
+  const loadMenu = async (id = kidId) => { const r = await fetch('api/menu' + (id ? '?kid=' + encodeURIComponent(id) : ''), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return r.json(); };
+  // Warm up today's fixed lines (only the current day's versions of the {when} lines).
+  function warmClips() {
+    const days = /\b(tomorrow|Monday|Tuesday|Wednesday|Thursday|Friday)\b/;
+    prefetch([...TTLINES.fixedPhrases(menu.wiseguy ? 'wiseguy' : 'normal', menu.kidName)].filter(t => !days.test(t) || t.includes(menu.forLabel)));
+  }
+  // start() goes back to "Who's playing?" (or straight home when there's only one kid);
+  // refresh() reloads the same kid's home screen.
+  const start = () => { kidId = null; return refresh(); };
+  async function refresh() {
+    const id = kidId;
     try {
-      menu = await loadMenu();
-      // Warm up today's fixed lines (only the current day's versions of the {when} lines).
-      const days = /\b(tomorrow|Monday|Tuesday|Wednesday|Thursday|Friday)\b/;
-      prefetch([...TTLINES.fixedPhrases(menu.wiseguy ? 'wiseguy' : 'normal', menu.kidName)].filter(t => !days.test(t) || t.includes(menu.forLabel)));
+      const m = await loadMenu(id);
+      if (id !== kidId) return;   // she picked someone while this was loading
+      menu = m;
+      if (!kidId && manyKids()) return SCREENS.who();
+      warmClips();
       SCREENS.welcome();
     } catch (e) {
       app.innerHTML = `<section class="screen"><p class="error">Can't reach the lunch counter. Check the Wi-Fi!</p>
@@ -1354,7 +1528,15 @@
     }
   }
   start();
-  // Coming back to the iPad (or sitting on the welcome screen a long time): refresh tomorrow's menu.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && current === 'welcome') start(); });
-  setInterval(() => { if (current === 'welcome' && !document.hidden) start(); }, 30 * 60e3);
+  // With more than one kid, an iPad nobody has touched for 5 minutes goes back to "Who's playing?",
+  // even in the middle of a game, so the next kid's answers don't count as this one's.
+  const IDLE_MS = 5 * 60e3;
+  let lastTouch = Date.now();
+  const putDown = () => manyKids() && current !== 'who' && Date.now() - lastTouch > IDLE_MS;
+  document.addEventListener('pointerdown', () => { lastTouch = Date.now(); }, { capture: true });
+  setInterval(() => { if (!document.hidden && putDown()) { lastTouch = Date.now(); start(); } }, 15e3);
+  // Coming back to the iPad (or sitting on a home screen a long time): refresh tomorrow's menu.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && (onHome() || putDown())) start(); });
+  const onHome = () => current === 'who' || !!app.querySelector('.welcome');
+  setInterval(() => { if (onHome() && !document.hidden) start(); }, 30 * 60e3);
 })();

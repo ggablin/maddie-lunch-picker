@@ -12,6 +12,23 @@ TT occasionally sneaks a bite. After a successful order, the box flies off and M
 
 When she sends it, both parents get: `Maddie's lunch for Friday, Dec 18: Buying school lunch (Tacos). Snack: Funyuns.`
 
+## Kids
+With more than one kid switched on (admin > Settings > Kids), the kiosk opens on **Who's playing?** and each kid taps her picture. The two faces in the corner of the home screen go back to it, and so does 5 minutes without a tap, even mid-game, so one kid's answers don't land on another's report card.
+
+- **Maddie** (the first kid) orders lunch and plays the kindergarten games. Her settings are the top-level ones in `menu.json` and her progress stays in `/data/learning.json` and `/data/attempts.json`.
+- **Millie** plays only (no ordering), at the preschool level. She is an entry in `menu.kids` (built in until admin saves one), and her progress is in `/data/kids/millie/`.
+- API calls take `?kid=millie`; no `kid` means the first kid, and an unknown one is refused (404).
+- Avatars are `public/<avatar>.svg` (list in `AVATARS` in `server.js`).
+
+**Preschool games** need no reading; TT asks and every answer is a big tap. A round is three games:
+- **Find the letter:** capitals, her own name's letters first, six at a time. A letter with 3 stars is learned and the next one joins. Look-alikes (M/N/W, O/Q) never share a screen.
+- **Find the food:** TT names a food and she picks its picture; the word shows once she finds it.
+- **Count them:** TT counts along as she taps, then she finds that number (to 3, to 5, to 10).
+- **Colors and shapes:** colors, then shapes, then both ("Find the blue star!").
+- **Which has more?:** two groups of food, getting closer in size.
+
+Levels, stars and stickers follow the same rules as Maddie's math games.
+
 ## Run locally
 ```
 node server.js
@@ -111,4 +128,4 @@ Each game has 3 levels (counting: 1-10 in ten frames, 1-10 scattered, 11-20 in t
 ## Later (doors left open)
 - `GET /api/order/next?pin=...` returns the next school day's order as JSON plus a plain-text sentence: ready for an Alexa skill or an iOS Shortcut ("Hey Siri, what's Maddie having for lunch?").
 - History is stored in `/data/orders.json` (one order per school day; a second order is refused until a parent clears it in admin).
-- `kidName` is a setting, so a second kiosk for Millie is mostly a matter of keying menus by kid.
+- Kids beyond the first are entries in `menu.kids`; adding another needs an entry and an avatar.

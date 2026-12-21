@@ -14,7 +14,13 @@ const GAMES = {
   next: { k: 'math', label: 'Number train' },
   add: { k: 'math', label: 'Adding' },
   sub: { k: 'math', label: 'Take away' },
+  // Preschool games
+  letter: { k: 'reading', label: 'Find the letter' },
+  pic: { k: 'reading', label: 'Find the picture' },
+  shape: { k: 'math', label: 'Colors and shapes' },
+  more: { k: 'math', label: 'Which has more?' },
 };
+const PREK_LEVELS = { count: ['1 to 3', '1 to 5', '1 to 10'], shape: ['colors', 'shapes', 'colored shapes'], more: ['easy to see', 'up to 6', 'close together'] };
 const MATH_LEVELS = { count: ['1-10 in rows', '1-10 mixed up', '11-20'], next: ['to 20', 'to 50', 'to 99'],
   add: ['sums to 5', 'sums to 10', 'counting on'], sub: ['from 5', 'from 10', 'written out'] };
 const LOG_MAX = 5000;
@@ -130,4 +136,4 @@ function orderEmailHTML({ kid, order, when, pics, rep, base }) {
 </div></td></tr></table></body></html>`;
 }
 
-module.exports = { GAMES, MATH_LEVELS, LOG_MAX, cleanAttempt, dayReport, reportText, orderEmailHTML };
+module.exports = { GAMES, MATH_LEVELS, PREK_LEVELS, LOG_MAX, cleanAttempt, dayReport, reportText, orderEmailHTML };

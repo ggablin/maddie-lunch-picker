@@ -60,6 +60,15 @@
       mathRight: ['You got it!', 'Great counting!', 'Number whiz!', 'Smart cookie!', 'Roar-some!'],
       mathStar: ['You earned a number star!', 'A new star for your numbers!'],
       ttEats: ['Chomp chomp!', 'Nom nom nom!', 'Yum! Chomp!'],
+      // Kid picker and the preschool games
+      whoQ: "Who's playing? Tap your picture!",
+      letsPlay: "Let's play a game!",
+      pkFood: 'Can you find this food?',
+      pkCount: ["Let's count! Tap each one.", 'Count with me! Tap each one.'],
+      pkMore: 'Which one has more?',
+      pkRight: ['You got it!', 'Yes! You found it!', 'Yay! Good job!', 'Roar-some!', 'You did it!'],
+      pkStar: ['You earned a star!', 'Yay! A new star!'],
+      myLetters: 'Look at all your letters! Tap one to hear it.',
     },
     // Most entries are lists: TT picks one at random each time, so he doesn't repeat himself.
     wiseguy: {
@@ -140,6 +149,14 @@
       mathRight: ['Ayyy, you can count!', "That's the number. Very good.", 'Smart cookie!', "Nobody's foolin' you with numbers.", 'Numbers? You got a head for business.'],
       mathStar: ['A number star, kid! Nice.', "Another star. You're good with numbers."],
       ttEats: ["I'm takin' a few. Consider it a tax.", 'Chomp. Business is business.', 'Nothin personal. I was hungry.'],
+      whoQ: ["Who we got here? Tap your picture.", "Alright, who's playin'? Tap your picture."],
+      letsPlay: ["C'mon, let's play a game.", "Let's play. I got all day."],
+      pkFood: 'Find me this one.',
+      pkCount: ["Let's count the goods. Tap each one.", 'Count with me, kid. Tap each one.'],
+      pkMore: 'Which one has more?',
+      pkRight: ['Atta girl!', "That's the one!", 'Beautiful. Just beautiful.', 'Smart cookie!'],
+      pkStar: ['You earned a star, kid!', 'Ayyy, a new star!'],
+      myLetters: 'Look at all these letters. Tap one, kid.',
     },
   };
 
@@ -210,7 +227,30 @@
     return out;
   }
 
-  const api = { LINES, WHENS, fill, fixedPhrases, spoken, TRICK_WORDS, SENTENCES, CATS, sentence, sentencePhrases, nextQ, addQ, subQ, mathPhrases };
+  // ---------- preschool ----------
+  // Whole sentences rather than lone letters, so the voice always says the letter's name.
+  const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  // Her own name's letters come first, then the rest of the alphabet.
+  const letterOrder = name => [...new Set([...String(name || '').toUpperCase().replace(/[^A-Z]/g, ''), ...LETTERS])];
+  const COLORS = { red: '#e23b3b', blue: '#2f7de1', yellow: '#ffd02e', green: '#2fa853', purple: '#8e4fd0', orange: '#ff8a1f' };
+  const SHAPES = ['circle', 'square', 'triangle', 'star', 'heart'];
+  const MORE_MAX = 8;
+  const findQ = x => `Find the ${x}!`;
+  const letterQ = l => `Find the letter ${l}!`, letterIs = l => `The letter ${l}!`;
+  const thatIs = x => `${x[0].toUpperCase()}${x.slice(1)}!`;
+  const numberQ = n => `Find the number ${n}!`;
+  const moreIs = (a, b) => `${a} is more than ${b}!`;
+  function prekPhrases() {
+    const out = new Set();
+    for (const l of LETTERS) { out.add(letterQ(l)); out.add(letterIs(l)); }
+    for (const c of Object.keys(COLORS)) { out.add(findQ(c + ' one')); out.add(thatIs(c)); for (const s of SHAPES) { out.add(findQ(`${c} ${s}`)); out.add(thatIs(`${c} ${s}`)); } }
+    for (const s of SHAPES) { out.add(findQ(s)); out.add(thatIs(s)); }
+    for (let n = 1; n <= 10; n++) { out.add(String(n)); out.add(numberQ(n)); }
+    for (let a = 2; a <= MORE_MAX; a++) for (let b = 1; b < a; b++) out.add(moreIs(a, b));
+    return out;
+  }
+
+  const api = { LETTERS, letterOrder, COLORS, SHAPES, MORE_MAX, findQ, letterQ, letterIs, thatIs, numberQ, moreIs, prekPhrases, LINES, WHENS, fill, fixedPhrases, spoken, TRICK_WORDS, SENTENCES, CATS, sentence, sentencePhrases, nextQ, addQ, subQ, mathPhrases };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TTLINES = api;
 })(this);

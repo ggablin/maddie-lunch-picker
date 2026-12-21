@@ -25,16 +25,43 @@
   }
   window.addEventListener('hashchange', route);
 
+  // ---------- which kid the Report card and Words & math tabs are about ----------
+  let kid = 'maddie';
+  const kids = () => [{ id: 'maddie', name: menu.kidName || 'Maddie', avatar: 'maddie' }, ...(menu.kids || [])];
+  // Her settings: the first kid's are on the menu itself, everyone else's are on her entry in menu.kids.
+  const cfg = () => (kid === 'maddie' ? menu : menu.kids.find(k => k.id === kid) || menu);
+  const isPrek = () => kid !== 'maddie';
+  function renderKidbars() {
+    const list = kids().filter(k => !k.off || k.id === kid);
+    document.querySelectorAll('.kidbar').forEach(bar => {
+      bar.hidden = list.length < 2;
+      bar.innerHTML = `<div class="seg" role="group" aria-label="Kid">${list.map(k => `<button data-kid="${esc(k.id)}" class="${k.id === kid ? 'on' : ''}" aria-pressed="${k.id === kid}">${esc(k.name)}</button>`).join('')}</div>`;
+      bar.querySelectorAll('button').forEach(b => b.onclick = () => pickKid(b.dataset.kid));
+    });
+  }
+  function pickKid(id) { kid = id; learning = learningBy[kid] || null; renderKidbars(); renderReading(); renderMath(); if (!$('panel-report').hidden) loadReport(); }
+
   // Report card data, fetched fresh each time the tab opens (she may have played since).
-  let reportBusy = false;
+  let reportRun = 0;
   async function loadReport() {
-    if (reportBusy) return; reportBusy = true;
+    const run = ++reportRun, report = id => api('/api/admin/report?kid=' + encodeURIComponent(id));
     try {
-      const d = await api('/api/admin/report');
-      AdminReport.today($('today-report'), d);
-      if (!$('panel-report').hidden) AdminReport.render($('report'), d);
-    } catch (e) { $('report').innerHTML = `<section><p class="empty">${esc(e.message)}</p></section>`; }
-    reportBusy = false;
+      if (!$('panel-report').hidden) {
+        const d = await report(kid);
+        if (run === reportRun) AdminReport.render($('report'), d);   // skip it if she switched kids meanwhile
+        return;
+      }
+      const shown = kids().filter(k => !k.off), all = await Promise.all(shown.map(k => report(k.id)));
+      if (run !== reportRun) return;
+      const box = $('today-report'); box.innerHTML = '';
+      all.forEach(d => {
+        const el = document.createElement('div'); el.className = 'today-kid'; box.appendChild(el);
+        const body = document.createElement('div');
+        if (all.length > 1) { const h = document.createElement('h4'); h.textContent = d.kidName; el.appendChild(h); }
+        el.appendChild(body); AdminReport.today(body, d);
+        const a = body.querySelector('a[href="#report"]'); if (a) a.onclick = () => pickKid(d.kidId);
+      });
+    } catch (e) { $($('panel-report').hidden ? 'today-report' : 'report').innerHTML = `<section><p class="empty">${esc(e.message)}</p></section>`; }
   }
   window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
@@ -53,7 +80,7 @@
   async function load() {
     const data = await api('/api/admin/menu');
     menu = data.menu; nextDay = data.nextDay; today = data.today;
-    learning = data.learning; defaultTrick = data.defaultTrickWords; photoMaker = data.photoMaker;
+    learningBy = data.learning; learning = learningBy[kid] || null; photoMaker = data.photoMaker;
     const opts = (list, val) => list.map(v => `<option value="${v.id}" ${v.id === val ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
     $('ttVoice').innerHTML = opts(data.voices.normal, menu.ttVoice || data.voices.normal[0].id);
     $('wiseguyVoice').innerHTML = opts(data.voices.wiseguy, menu.wiseguyVoice || data.voices.wiseguy[0].id);
@@ -202,22 +229,29 @@
   }
 
   // ---------- reading ----------
-  let learning = null, defaultTrick = [];
-  const trickList = () => (menu.trickWords && menu.trickWords.length ? menu.trickWords : defaultTrick);
+  let learningBy = {}, learning = null;
+  const trickList = () => { const w = cfg().trickWords; return w && w.length ? w : (learning && learning.defaultWords) || []; };
   // Gift stickers: saved right away (separate from the menu Save button).
   $('gift-save').onclick = async () => {
     const count = Number($('gift').value);
     try {
-      const r = await api('/api/admin/gift-stickers', { method: 'POST', body: JSON.stringify({ count }) });
-      learning.gift = r.gift; $('gift-out').textContent = `Done. She has ${r.stickers} stickers unlocked.`;
+      const r = await api('/api/admin/gift-stickers?kid=' + encodeURIComponent(kid), { method: 'POST', body: JSON.stringify({ count }) });
+      learning.gift = r.gift; learning.stickers = r.stickers; $('gift-out').textContent = `Done. She has ${r.stickers} stickers unlocked.`;
     } catch (e) { $('gift-out').textContent = e.message; }
   };
   function renderReading() {
     $('gift').value = learning && Number.isInteger(learning.gift) ? learning.gift : 3;
-    if (learning && learning.stickers) $('gift-out').textContent = `She has ${learning.stickers} stickers unlocked (TT, gifts, one per word with 3 stars, and one per math level with 3 stars).`;
+    if (learning && learning.stickers) $('gift-out').textContent = `She has ${learning.stickers} stickers unlocked (TT, gifts, one per ${isPrek() ? 'letter' : 'word'} with 3 stars, and one per math level with 3 stars).`;
+    document.querySelectorAll('[data-level]').forEach(el => { el.hidden = el.dataset.level === 'k' && isPrek(); });
+    $('words-label').textContent = isPrek() ? 'Letters, in the order she learns them (starts with the letters in her name)' : 'Trick words (from her class list; separate with spaces or commas)';
+    $('trick-reset').textContent = isPrek() ? 'Use the whole alphabet, her name first' : 'Use the kindergarten list';
+    $('words-th').textContent = isPrek() ? 'Letter' : 'Word';
+    $('words-hint').textContent = isPrek()
+      ? 'She works on six letters at a time. A letter earns a star each day she finds it on the first try; at 3 stars the next letter joins in.'
+      : 'A word earns a star each night she reads it right on the first try, up to 3 stars.';
     $('challenges').value = menu.challenges || 'all';
     $('trickWords').value = trickList().join(' ');
-    $('wod').textContent = learning && learning.wordOfDay ? `Today's word: "${learning.wordOfDay}"` : '';
+    $('wod').textContent = learning && learning.wordOfDay ? `Today's ${isPrek() ? 'letter' : 'word'}: "${learning.wordOfDay}"` : '';
     const d = (learning && learning.detail) || {};
     $('progress').innerHTML = trickList().map(w => {
       const s = d[w] || {}, n = Math.min(3, (s.days || []).length);
@@ -229,28 +263,47 @@
   // ---------- math ----------
   const MATH_GAMES = [['count', 'Counting', ['1-10 in rows', '1-10 mixed up', '11-20']], ['next', 'Number train', ['to 20', 'to 50', 'to 99']],
     ['add', 'Adding', ['sums to 5', 'sums to 10', 'counting on']], ['sub', 'Take away (TT eats)', ['from 5', 'from 10', 'with 7 - 3 written']]];
+  const PREK_GAMES = [['count', 'Counting', ['1 to 3', '1 to 5', '1 to 10']], ['shape', 'Colors and shapes', ['colors', 'shapes', 'colored shapes']], ['more', 'Which has more?', ['easy to see', 'up to 6', 'close together']]];
   function renderMath() {
-    $('math').value = menu.math === 'off' ? 'off' : 'on';
+    $('math').value = cfg().math === 'off' ? 'off' : 'on';
+    $('math').options[0].textContent = isPrek() ? 'On (numbers, colors, shapes)' : 'On (after fruit, treat and snack)';
+    $('math').options[1].textContent = isPrek() ? 'Off (letters and pictures only)' : 'Off (reading only)';
     $('mathMax').value = String(menu.mathMax || 99);
     const d = (learning && learning.mathDetail) || {}, m = (learning && learning.math) || {};
-    $('math-progress').innerHTML = MATH_GAMES.map(([k, name, lvs]) => {
+    $('math-progress').innerHTML = (isPrek() ? PREK_GAMES : MATH_GAMES).map(([k, name, lvs]) => {
       const s = d[k] || {}, lv = (m.levels || {})[k] || 0;
       const stars = lvs.map((lab, i) => { const n = Math.min(3, ((s.days || {})[i] || []).length); return `${esc(lab)} ${'&#9733;'.repeat(n)}${'&#9734;'.repeat(3 - n)}`; }).join('<br>');
       return `<tr><td><b>${name}</b></td><td>${esc(lvs[lv])}</td><td class="stars">${stars}</td>
         <td>${s.seen ? `${s.firstTry || 0} of ${s.seen}` : '<span class="hint">not yet</span>'}</td><td>${esc(s.last || '')}</td></tr>`;
     }).join('');
   }
-  $('math').onchange = e => { menu.math = e.target.value; setDirty(); };
+  $('math').onchange = e => { cfg().math = e.target.value; setDirty(); };
   $('mathMax').onchange = e => { menu.mathMax = Number(e.target.value); setDirty(); };
   $('trickWords').oninput = e => {
-    const words = [...new Set(e.target.value.split(/[\s,]+/).map(w => w.trim()).filter(Boolean))];
-    menu.trickWords = words; setDirty();
+    // Letters can be typed with or without spaces: "MILE" is four letters.
+    const words = [...new Set(isPrek() ? e.target.value.toUpperCase().replace(/[^A-Z]/g, '') : e.target.value.split(/[\s,]+/).map(w => w.trim()).filter(Boolean))];
+    if (words.length) cfg().trickWords = words; else delete cfg().trickWords;
+    setDirty();
   };
-  $('trick-reset').onclick = () => { delete menu.trickWords; setDirty(); renderReading(); };
+  $('trick-reset').onclick = () => { delete cfg().trickWords; setDirty(); renderReading(); };
 
+  function renderKids() {
+    $('kids').innerHTML = kids().map(k => `<div class="kid-row" data-kid="${esc(k.id)}"><img src="/${esc(k.avatar)}.svg" alt="">
+      <label>Name <input type="text" data-f="name" maxlength="20" value="${esc(k.name)}"><small>${k.id === 'maddie' ? 'Orders lunch, kindergarten reading and math' : 'Games only, preschool letters, counting, colors and shapes'}</small></label>
+      ${k.id === 'maddie' ? '<span></span>' : `<label class="switch" title="On the kiosk"><input type="checkbox" data-f="on" aria-label="${esc(k.name)} on the kiosk" ${k.off ? '' : 'checked'}><span></span></label>`}</div>`).join('');
+    $('kids').querySelectorAll('.kid-row').forEach(row => {
+      const first = row.dataset.kid === 'maddie', k = first ? null : menu.kids.find(x => x.id === row.dataset.kid);
+      row.querySelector('[data-f=name]').oninput = e => {
+        const v = e.target.value.trim(); if (!v) return;   // a blank box keeps the old name
+        if (first) menu.kidName = v; else k.name = v;
+        setDirty(); renderKidbars();
+      };
+      const on = row.querySelector('[data-f=on]');
+      if (on) on.onchange = () => { if (on.checked) delete k.off; else k.off = true; setDirty(); if (k.off && kid === k.id) pickKid('maddie'); else renderKidbars(); };
+    });
+  }
   function render() {
-    renderSchool(); renderLists(); renderReading(); renderMath();
-    $('kidName').value = menu.kidName || 'Maddie';
+    renderSchool(); renderLists(); renderReading(); renderMath(); renderKids(); renderKidbars();
     $('readAloud').checked = menu.readAloud !== false;
     $('sounds').checked = menu.sounds !== false;
     $('wiseguy').checked = !!menu.wiseguy;
@@ -267,7 +320,6 @@
     } catch (e) { $('warm-out').textContent = e.message; }
     $('warm').disabled = false;
   };
-  $('kidName').oninput = e => { menu.kidName = e.target.value.trim() || 'Maddie'; setDirty(); };
   $('readAloud').onchange = e => { menu.readAloud = e.target.checked; setDirty(); };
   $('sounds').onchange = e => { menu.sounds = e.target.checked; setDirty(); };
 

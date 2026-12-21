@@ -73,7 +73,7 @@ window.AdminReport = (function () {
     }
     const words = data.trickWords || [], starOf = w => Math.min(3, (((data.words || {})[w] || {}).days || []).length);
     const learned = words.filter(w => starOf(w) >= 3).length, stars = words.reduce((n, w) => n + starOf(w), 0);
-    if (state.kind !== 'math') tiles.push(`<div class="kpi"><div class="k-label">Trick words learned</div><div class="k-val">${learned} <span style="font-size:18px;color:var(--muted)">of ${words.length}</span></div><div class="k-sub">${stars} of ${words.length * 3} stars</div></div>`);
+    if (state.kind !== 'math') tiles.push(`<div class="kpi"><div class="k-label">${data.level === 'prek' ? 'Letters learned' : 'Trick words learned'}</div><div class="k-val">${learned} <span style="font-size:18px;color:var(--muted)">of ${words.length}</span></div><div class="k-sub">${stars} of ${words.length * 3} stars</div></div>`);
     return `<div class="kpis">${tiles.join('')}</div>`;
   }
 
@@ -211,16 +211,16 @@ window.AdminReport = (function () {
     const unseen = stats.filter(x => !(((data.words || {})[x.w] || {}).seen));
     const chip = x => `<div class="wchip"><b>${esc(x.w)}</b> <span class="stars" style="font-size:12px">${'&#9733;'.repeat(x.stars)}${'&#9734;'.repeat(3 - x.stars)}</span>
       <div class="wmeta">${x.t.right} of ${x.t.total} first try</div><div class="wtrack"><i style="width:${pct(x.t.right, x.t.total)}%"></i></div></div>`;
-    return `<section><h3>Trick words to practice</h3>
-      ${practice.length ? `<p class="hint">Words she missed at least once in this range, hardest first.</p><div class="words">${practice.slice(0, 15).map(chip).join('')}</div>`
-        : '<p class="hint">No missed trick words in this range.</p>'}
+    return `<section><h3>${data.level === 'prek' ? 'Letters' : 'Trick words'} to practice</h3>
+      ${practice.length ? `<p class="hint">${data.level === 'prek' ? 'Letters' : 'Words'} she missed at least once in this range, hardest first.</p><div class="words">${practice.slice(0, 15).map(chip).join('')}</div>`
+        : `<p class="hint">No missed ${data.level === 'prek' ? 'letters' : 'trick words'} in this range.</p>`}
       ${unseen.length ? `<p class="hint" style="margin:12px 0 0">Not asked yet (${unseen.length}): ${esc(unseen.map(x => x.w).join(', '))}</p>` : ''}</section>`;
   }
 
   // ---------- math levels ----------
   function levelsCard() {
     if (state.kind === 'reading' || (!data.mathOn && !Object.keys(data.math || {}).length)) return '';
-    const NAMES = { count: 'Counting', next: 'Number train', add: 'Adding', sub: 'Take away' };
+    const NAMES = Object.fromEntries(data.skills.map(s => [s, gameLabel(data, s)]));
     return `<section><h3>Math levels</h3><p class="hint">Five right in a row moves her up a level; two misses in a row move her down.</p><div class="levels">${Object.keys(NAMES).map(sk => {
       const m = (data.math || {})[sk] || {}, lv = m.level || 0, labs = data.levels[sk] || [];
       // When she reached this level: the start of her latest run of answers at it.
